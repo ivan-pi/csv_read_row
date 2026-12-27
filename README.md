@@ -103,11 +103,14 @@ the contents of [csv_read_row.fi](include/csv_read_row.fi) there instead:
 | `ierr` | Status, one of the codes below |
 | `delim` | Delimiter, `','` by default. With `' '`, a run of blanks is one delimiter. |
 
-`stream` only marks the position in the text, it does not own it. Something else has to keep hold of
-the text until you are done: an `allocatable, target` variable, which is freed automatically, or
-another pointer, which you deallocate yourself. Do not allocate `stream` itself: once it has moved,
-the memory can no longer be deallocated. A `block` is a good place to declare `stream`, as in the
-example above, because it is only needed while reading.
+> [!WARNING]
+> `stream` only marks the position in the text, it does not own it. Something else has to keep hold
+> of the text until you are done: an `allocatable, target` variable, which is freed automatically,
+> or another pointer, which you deallocate yourself. Do not allocate `stream` itself: once it has
+> moved, the memory can no longer be deallocated.
+
+A `block` is a good place to declare `stream`, as in the example above, because it is only needed
+while reading.
 
 `ierr` is zero if all went well, positive if you can continue, and negative for an error:
 
