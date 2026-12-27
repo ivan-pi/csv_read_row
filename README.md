@@ -59,18 +59,6 @@ There is no module to `use`. Put `include 'csv_read_row.fi'` after `implicit non
 the contents of [csv_read_row.fi](include/csv_read_row.fi) there instead:
 
 ```fortran
-      enum, bind(c)
-        enumerator :: csv_ok = 0
-        ! Positive: not an error, call again to continue with the row
-        enumerator :: csv_row_too_wide = 1
-        ! Negative: errors
-        enumerator :: csv_bad_number = -1     ! or out of range
-        enumerator :: csv_bad_separator = -2  ! unexpected character
-        enumerator :: csv_no_stream = -3      ! empty or not associated
-        enumerator :: csv_bad_target = -4     ! not a usable 1D array
-        enumerator :: csv_bad_type = -5       ! unsupported type of row
-      end enum
-
       interface
         subroutine csv_read_row(stream, row, nread, ierr, delim) bind(c)
         use, intrinsic :: iso_c_binding, only: c_char, c_int
@@ -90,6 +78,19 @@ the contents of [csv_read_row.fi](include/csv_read_row.fi) there instead:
         character(len=*,kind=c_char), intent(in), optional :: comments
         end subroutine csv_skip
       end interface
+
+      ! Values of ierr
+      enum, bind(c)
+        enumerator :: csv_ok = 0
+        ! Positive: not an error, call again to continue with the row
+        enumerator :: csv_row_too_wide = 1
+        ! Negative: errors
+        enumerator :: csv_bad_number = -1     ! or out of range
+        enumerator :: csv_bad_separator = -2  ! unexpected character
+        enumerator :: csv_no_stream = -3      ! empty or not associated
+        enumerator :: csv_bad_target = -4     ! not a usable 1D array
+        enumerator :: csv_bad_type = -5       ! unsupported type of row
+      end enum
 ```
 
 | Argument | Meaning |
