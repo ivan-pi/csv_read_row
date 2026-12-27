@@ -1,5 +1,7 @@
 # csv_read_row
 
+[![CI](https://github.com/ivan-pi/csv_read_row/actions/workflows/ci.yml/badge.svg)](https://github.com/ivan-pi/csv_read_row/actions/workflows/ci.yml)
+
 Read numeric CSV data into Fortran arrays, one row at a time.
 
 - Works on text in memory, and stores into an array you provide. It allocates nothing.
@@ -167,6 +169,7 @@ compile with `-standard-semantics`: fmmap passes logicals to C, and ifx's defaul
 ## Building
 
 You need a C++17 compiler and a Fortran compiler that supports Fortran 2018 C descriptors.
+gfortran 11 and older cannot compile it; it is tested with gfortran 13 and newer, flang and ifx.
 
 ```bash
 cmake -S . -B build && cmake --build build && ctest --test-dir build
