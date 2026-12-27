@@ -27,7 +27,6 @@ program example
     include 'csv_read_row.fi'
 
     character(len=:, kind=c_char), allocatable, target :: text
-    character(len=:, kind=c_char), pointer :: stream
     real(c_double) :: row(3)
     integer(c_int) :: nread, ierr
     integer :: u, nbytes
@@ -40,12 +39,15 @@ program example
     read(u) text
     close(u)
 
-    stream => text
-    do while (associated(stream))
-        call csv_read_row(stream, row, nread, ierr)
-        if (ierr /= csv_ok) error stop "cannot read data.csv"
-        print *, row(1:nread)
-    end do
+    block
+        character(len=:, kind=c_char), pointer :: stream
+        stream => text
+        do while (associated(stream))
+            call csv_read_row(stream, row, nread, ierr)
+            if (ierr /= csv_ok) error stop "cannot read data.csv"
+            print *, row(1:nread)
+        end do
+    end block
 end program
 ```
 
@@ -100,6 +102,12 @@ the contents of [csv_read_row.fi](include/csv_read_row.fi) there instead:
 | `nread` | Number of values stored |
 | `ierr` | Status, one of the codes below |
 | `delim` | Delimiter, `','` by default. With `' '`, a run of blanks is one delimiter. |
+
+`stream` only marks the position in the text, it does not own it. Something else has to keep hold of
+the text until you are done: an `allocatable, target` variable, which is freed automatically, or
+another pointer, which you deallocate yourself. Do not allocate `stream` itself: once it has moved,
+the memory can no longer be deallocated. A `block` is a good place to declare `stream`, as in the
+example above, because it is only needed while reading.
 
 `ierr` is zero if all went well, positive if you can continue, and negative for an error:
 
