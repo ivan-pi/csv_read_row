@@ -181,6 +181,12 @@ The C++ code has assertions for two mistakes: compiling it with the `ISO_Fortran
 another compiler, and using a line break as the delimiter. They have no measurable cost. CMake
 turns them off in release builds, fpm does not.
 
+## Background
+
+The idea of a string pointer that moves through the text as it is read comes from the Fortran
+Discourse thread
+[Internal I/O with stream access?](https://fortran-lang.discourse.group/t/internal-i-o-with-stream-access/8439)
+
 ## Licence
 
 BSD 3-Clause, see [LICENSE](LICENSE).
