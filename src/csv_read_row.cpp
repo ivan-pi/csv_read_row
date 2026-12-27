@@ -14,8 +14,8 @@ static void advance(CFI_cdesc_t *stream, const csv::Scanner &in) {
     csv_read_row_setcharpointer(stream, rest.empty() ? nullptr : rest.data(), rest.size());
 }
 
-// Read one delimited row into a Fortran scalar (rank 0) or 1D array (rank 1, contiguous or strided)
-// of float, double, int8, int16, int32, or int64. `delim` is optional (NULL defaults to ',').
+// Read one delimited row into a Fortran 1D array (contiguous or strided) of float, double, int8,
+// int16, int32, or int64. `delim` is optional (NULL defaults to ',').
 extern "C" void csv_read_row(
         CFI_cdesc_t *stream,
         CFI_cdesc_t *row,
@@ -33,8 +33,9 @@ extern "C" void csv_read_row(
         *ierr = csv::no_stream;
         return;
     }
-    // An assumed-size array has extent -1: there is no telling where it ends
-    if (row->base_addr == nullptr || row->rank > 1 || (row->rank == 1 && row->dim[0].extent < 0)) {
+    // The interface only takes rank 1, but up to v0.2.0 it was assumed-rank, and callers can have
+    // a copy of it. There, an assumed-size array has extent -1: no telling where it ends.
+    if (row->base_addr == nullptr || row->rank != 1 || row->dim[0].extent < 0) {
         *ierr = csv::bad_target;
         return;
     }

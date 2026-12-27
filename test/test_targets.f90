@@ -5,6 +5,17 @@ program test_targets
 
     include 'csv_read_row.inc'
 
+    ! The interface up to v0.2.0 was assumed-rank, and callers can still have a copy of it
+    interface
+        subroutine old_read_row(stream, row, nread, ierr, delim) bind(c, name="csv_read_row")
+            import :: c_char, c_int
+            character(len=:, kind=c_char), pointer, intent(inout) :: stream
+            type(*), dimension(..), intent(inout) :: row
+            integer(c_int), intent(out) :: nread, ierr
+            character(len=1, kind=c_char), intent(in), optional :: delim
+        end subroutine
+    end interface
+
     type, bind(c) :: point
         real(c_double) :: x
         integer(c_int32_t) :: k
@@ -12,7 +23,7 @@ program test_targets
 
     character(len=:, kind=c_char), allocatable, target :: text
     character(len=:, kind=c_char), pointer :: stream
-    real(c_double) :: d(4), x, m(2,2)
+    real(c_double) :: d(4), x(1), m(2,2)
     real(c_float) :: f(4)
     integer(c_int8_t) :: i1(4)
     integer(c_int16_t) :: i2(4)
@@ -112,7 +123,7 @@ program test_targets
 
     text = "7.5"
     stream => text; call csv_read_row(stream, x, nread, ierr)
-    call check("scalar", nread == 1 .and. x == 7.5_c_double)
+    call check("one element", nread == 1 .and. x(1) == 7.5_c_double)
 
     call csv_read_row(stream, x, nread, ierr)
     call check("no stream", nread == 0, csv_no_stream)
@@ -124,11 +135,15 @@ program test_targets
         call csv_read_row(stream, q, nread, ierr)
         call check("extended or quadruple precision", nread == 0 .and. associated(stream), csv_bad_type)
     end if
-    stream => text; call csv_read_row(stream, m, nread, ierr)
-    call check("rank 2", nread == 0, csv_bad_target)
 
+    stream => text; call old_read_row(stream, d, nread, ierr)
+    call check("old interface", nread == 1 .and. d(1) == 7.5_c_double)
+    stream => text; call old_read_row(stream, d(1), nread, ierr)
+    call check("old interface, scalar", nread == 0 .and. associated(stream), csv_bad_target)
+    stream => text; call old_read_row(stream, m, nread, ierr)
+    call check("old interface, rank 2", nread == 0 .and. associated(stream), csv_bad_target)
     stream => text; call read_assumed_size(d)
-    call check("assumed size", nread == 0 .and. associated(stream), csv_bad_target)
+    call check("old interface, assumed size", nread == 0 .and. associated(stream), csv_bad_target)
 
     text = "1,x"
     stream => text; call csv_read_row(stream, d, nread, ierr)
@@ -143,7 +158,7 @@ contains
 
     subroutine read_assumed_size(a)
         real(c_double), intent(inout) :: a(*)
-        call csv_read_row(stream, a, nread, ierr)
+        call old_read_row(stream, a, nread, ierr)
     end subroutine
 
     subroutine check(name, passed, expected_ierr)

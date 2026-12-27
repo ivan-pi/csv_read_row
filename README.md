@@ -4,7 +4,7 @@ Read numeric CSV data into Fortran arrays, one row at a time.
 
 - Works on text in memory, and stores into an array you provide. It allocates nothing.
 - Reads 32- and 64-bit reals, and 8-, 16-, 32- and 64-bit integers.
-- The target can be a scalar, an array or an array section such as `a(i, :)`.
+- The target can be a 1D array, or an array section such as `a(i, :)`.
 - Uses a comma, semicolon, tab, space or any other single character as the delimiter.
 - Rows can have different lengths.
 
@@ -65,7 +65,7 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
         enumerator :: csv_bad_number = -1     ! or out of range
         enumerator :: csv_bad_separator = -2  ! unexpected character
         enumerator :: csv_no_stream = -3      ! empty or not associated
-        enumerator :: csv_bad_target = -4     ! not a scalar or 1D array
+        enumerator :: csv_bad_target = -4     ! not a usable 1D array
         enumerator :: csv_bad_type = -5       ! unsupported type of row
       end enum
 
@@ -74,7 +74,7 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
         use, intrinsic :: iso_c_binding, only: c_char, c_int
         implicit none
         character(len=:,kind=c_char), pointer, intent(inout) :: stream
-        type(*), dimension(..), intent(inout) :: row
+        type(*), dimension(:), intent(inout) :: row
         integer(c_int), intent(out) :: nread, ierr
         character(len=1,kind=c_char), intent(in), optional :: delim
         end subroutine csv_read_row
@@ -107,8 +107,11 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
 | `csv_bad_number` | -1 | A field is not a number, or is out of range |
 | `csv_bad_separator` | -2 | Unexpected character after a number |
 | `csv_no_stream` | -3 | `stream` is empty or not associated |
-| `csv_bad_target` | -4 | `row` has rank > 1, is not allocated, or is an assumed-size array (`a(*)`): pass a section such as `a(1:n)` |
+| `csv_bad_target` | -4 | `row` is not allocated, or was passed as something other than a 1D array through an old copy of the interface |
 | `csv_bad_type` | -5 | The type of `row` is not supported |
+
+`row` has to be a 1D array, which the compiler checks. For a single value, use an array with one
+element (`real :: a(1)`). For an assumed-size array (`a(*)`), pass a section such as `a(1:n)`.
 
 With ifx, `logical` arrays are not rejected, because ifx describes them as integers.
 

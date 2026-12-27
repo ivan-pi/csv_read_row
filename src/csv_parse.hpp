@@ -22,7 +22,7 @@ enum Status : int {
     bad_number    = -1,  // not a number, or out of range
     bad_separator = -2,  // unexpected character after number
     no_stream     = -3,  // empty / disassociated stream
-    bad_target    = -4,  // unsupported rank or unallocated target
+    bad_target    = -4,  // not an allocated 1D array
     bad_type      = -5   // unsupported element type
 };
 
@@ -119,19 +119,19 @@ private:
     char delim_;
 };
 
-// Typed, non-owning view of a Fortran descriptor: a cut-down Fcpp::cdesc_ptr
-// (https://github.com/ivan-pi/Fcpp) that also takes a scalar, seen as an array of extent 1.
+// Typed, non-owning view of the descriptor of a Fortran 1D array: a cut-down Fcpp::cdesc_ptr
+// (https://github.com/ivan-pi/Fcpp).
 // The descriptor is read once, up front: going back to it for every element costs about 20%.
 template <typename T>
 class cdesc_ptr {
 public:
     explicit cdesc_ptr(const CFI_cdesc_t *ptr)
         : base_addr_(static_cast<char *>(ptr->base_addr)),
-          extent_(ptr->rank == 0 ? 1 : ptr->dim[0].extent),
-          stride_(ptr->rank == 0 ? 0 : ptr->dim[0].sm)
+          extent_(ptr->dim[0].extent),
+          stride_(ptr->dim[0].sm)
     {
         assert(base_addr_ != nullptr);
-        assert(ptr->rank <= 1);
+        assert(ptr->rank == 1);
         assert(ptr->elem_len == sizeof(T));
         assert(extent_ >= 0);
     }
