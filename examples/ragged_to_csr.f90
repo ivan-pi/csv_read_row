@@ -36,26 +36,28 @@ program ragged_to_csr
     pos = 1
 
     stream => ragged_csv
-    do while (associated(stream))
+    rows: do while (associated(stream))
         nrows = nrows + 1
         if (nrows + 1 > size(row_ptr)) call resize_int(row_ptr, 2 * size(row_ptr))
 
         ! Read current row, doubling `values` whenever capacity is exceeded mid-row
-        do
+        within_row: do
             call csv_read_row(stream, values(pos:), nread, ierr)
             pos = pos + nread
-            if (ierr == 0) exit
-            if (ierr == csv_row_too_wide) then
+            select case (ierr)
+            case (csv_ok)
+                exit within_row
+            case (csv_row_too_wide)
                 print '(A,I0,A,I0)', "  growing values: ", size(values), " -> ", 2 * size(values)
                 call resize_double(values, 2 * size(values))
-            else
+            case default
                 print *, "Parse error ierr =", ierr
                 error stop 1
-            end if
-        end do
+            end select
+        end do within_row
 
         row_ptr(nrows + 1) = pos
-    end do
+    end do rows
 
     ! Shrink both arrays to exact final size
     print '(A,I0,A,I0)', "Shrinking values:  ", size(values),  " -> ", pos - 1
