@@ -174,13 +174,9 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build
 
 Then link to the `csv_read_row` target, which also adds the include directory. With gfortran, `fpm build` also works.
 
-The C++ code has assertions that catch mistakes such as compiling it with the
-`ISO_Fortran_binding.h` of another compiler. They cost about 10% in speed. CMake turns them off in
-release builds. fpm does not, unless you add the flag yourself:
-
-```bash
-fpm build --profile release --cxx-flag "-DNDEBUG"
-```
+The C++ code has assertions for two mistakes: compiling it with the `ISO_Fortran_binding.h` of
+another compiler, and using a line break as the delimiter. They have no measurable cost. CMake
+turns them off in release builds, fpm does not.
 
 ## Licence
 

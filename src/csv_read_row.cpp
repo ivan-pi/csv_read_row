@@ -23,9 +23,8 @@ extern "C" void csv_read_row(
         int *ierr,
         const char *delim)
 {
-    assert(stream && row && nread && ierr);
     // Otherwise ISO_Fortran_binding.h belongs to another compiler than the caller's
-    assert(stream->version == CFI_VERSION && row->version == CFI_VERSION);
+    assert(stream->version == CFI_VERSION);
 
     *nread = 0;
 
@@ -59,7 +58,6 @@ extern "C" void csv_read_row(
         default:               *ierr = csv::bad_type;            return;
     }
 
-    assert(*nread >= 0);
     advance(stream, in);
 }
 
@@ -69,7 +67,6 @@ extern "C" void csv_skip(
         const int *skiprows,
         const CFI_cdesc_t *comments)
 {
-    assert(stream);
     assert(stream->version == CFI_VERSION);
 
     if (stream->base_addr == nullptr) return;

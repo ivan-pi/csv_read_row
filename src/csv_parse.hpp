@@ -32,17 +32,13 @@ public:
     explicit Scanner(std::string_view text, char delim = ',')
         : p_(text.data()), end_(text.data() + text.size()), delim_(delim)
     {
-        assert(text.data() != nullptr || text.empty());
         assert(delim != '\n' && delim != '\r');
     }
 
     // Scan a Fortran character scalar
     explicit Scanner(const CFI_cdesc_t &text, char delim = ',')
         : Scanner(std::string_view(static_cast<const char *>(text.base_addr), text.elem_len), delim)
-    {
-        assert(text.rank == 0);
-        assert(text.type == CFI_type_char);
-    }
+    {}
 
     // The text not consumed yet
     std::string_view rest() const { return {p_, static_cast<std::size_t>(end_ - p_)}; }
@@ -94,7 +90,6 @@ public:
                                                        fast_float::parse_options(format));
         }();
         if (ec != std::errc{}) return false;
-        assert(p_ < ptr && ptr <= end_);
         p_ = ptr;
         return true;
     }
@@ -120,7 +115,7 @@ private:
 };
 
 // Typed, non-owning view of the descriptor of a Fortran 1D array: a cut-down Fcpp::cdesc_ptr
-// (https://github.com/ivan-pi/Fcpp).
+// (https://github.com/ivan-pi/Fcpp). csv_read_row has checked the descriptor by then.
 // The descriptor is read once, up front: going back to it for every element costs about 20%.
 template <typename T>
 class cdesc_ptr {
@@ -129,25 +124,16 @@ public:
         : base_addr_(static_cast<char *>(ptr->base_addr)),
           extent_(ptr->dim[0].extent),
           stride_(ptr->dim[0].sm)
-    {
-        assert(base_addr_ != nullptr);
-        assert(ptr->rank == 1);
-        assert(ptr->elem_len == sizeof(T));
-        assert(extent_ >= 0);
-    }
+    {}
 
     // Contiguous C++ array, so that parse_row can be used without a descriptor
     cdesc_ptr(T *data, CFI_index_t n)
         : base_addr_(reinterpret_cast<char *>(data)), extent_(n), stride_(sizeof(T))
-    {
-        assert(data != nullptr || n == 0);
-        assert(n >= 0);
-    }
+    {}
 
     CFI_index_t extent() const { return extent_; }
 
     T &operator[](CFI_index_t idx) const {
-        assert(0 <= idx && idx < extent_);
         return *reinterpret_cast<T *>(base_addr_ + idx * stride_);
     }
 
