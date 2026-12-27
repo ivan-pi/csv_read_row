@@ -9,7 +9,8 @@ Read numeric CSV data into Fortran arrays, one row at a time.
 - Rows can have different lengths.
 
 It reads **numbers only**. Quoted strings and empty fields (`1,,3`) are errors, and so are a
-leading `+` and exponents written with `d` (`1.0d0`). Skip a header line before the first call.
+leading `+` and exponents written with `d` (`1.0d0`). Skip header and comment
+lines with [`csv_skip`](#skipping-headers-and-comments).
 
 ## Example
 
@@ -74,6 +75,15 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
         integer(c_int), intent(out) :: nread, ierr
         character(len=1,kind=c_char), intent(in), optional :: delim
         end subroutine csv_read_row
+
+        ! Skip skiprows lines, then all lines starting with comments
+        subroutine csv_skip(stream, skiprows, comments) bind(c)
+        use, intrinsic :: iso_c_binding, only: c_char, c_int
+        implicit none
+        character(len=:,kind=c_char), pointer, intent(inout) :: stream
+        integer(c_int), intent(in), optional :: skiprows
+        character(len=*,kind=c_char), intent(in), optional :: comments
+        end subroutine csv_skip
       end interface
 ```
 
@@ -96,6 +106,29 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
 | `csv_no_stream` | -3 | `stream` is empty or not associated |
 | `csv_bad_target` | -4 | `row` has rank > 1 or is not allocated |
 | `csv_bad_type` | -5 | The type of `row` is not supported |
+
+## Skipping headers and comments
+
+```fortran
+call csv_skip(stream [, skiprows] [, comments])
+```
+
+This skips the first `skiprows` lines, whatever they contain, and then every line that starts with
+the text in `comments`. If nothing is left, `stream` is nullified. Call it before the first row, and
+again after each row if there can be comments between them or at the end:
+
+```fortran
+call csv_skip(stream, skiprows=1, comments='#')
+do while (associated(stream))
+    call csv_read_row(stream, row, nread, ierr)
+    if (ierr /= csv_ok) error stop "cannot read data.csv"
+    print *, row(1:nread)
+    call csv_skip(stream, comments='#')
+end do
+```
+
+As in NumPy's `loadtxt`, `skiprows` counts comment lines too. There can be blanks before a comment,
+but a comment after the numbers on a line (`1,2 # note`) is an error.
 
 ## More examples
 

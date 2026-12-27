@@ -1,4 +1,4 @@
-! Error codes and interface of csv_read_row. Include or paste this among
+! Interface of csv_read_row and csv_skip. Include or paste this among
 ! the declarations, after "implicit none". Works in free and fixed form.
       enum, bind(c)
         enumerator :: csv_ok = 0
@@ -21,4 +21,13 @@
         integer(c_int), intent(out) :: nread, ierr
         character(len=1,kind=c_char), intent(in), optional :: delim
         end subroutine csv_read_row
+
+        ! Skip skiprows lines, then all lines starting with comments
+        subroutine csv_skip(stream, skiprows, comments) bind(c)
+        use, intrinsic :: iso_c_binding, only: c_char, c_int
+        implicit none
+        character(len=:,kind=c_char), pointer, intent(inout) :: stream
+        integer(c_int), intent(in), optional :: skiprows
+        character(len=*,kind=c_char), intent(in), optional :: comments
+        end subroutine csv_skip
       end interface

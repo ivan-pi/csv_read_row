@@ -7,6 +7,12 @@
 // Implemented in csv_read_row_setcharpointer.f90: only Fortran can set a deferred-length pointer portably.
 extern "C" void csv_read_row_setcharpointer(CFI_cdesc_t *result, const char *src, size_t len);
 
+// Point the stream at the text that was not consumed, or nullify it if there is none.
+static void advance(CFI_cdesc_t *stream, const csv::Scanner &in) {
+    const std::string_view rest = in.rest();
+    csv_read_row_setcharpointer(stream, rest.empty() ? nullptr : rest.data(), rest.size());
+}
+
 // Read one delimited row into a Fortran scalar (rank 0) or 1D array (rank 1, contiguous or strided)
 // of float, double, int32, or int64. `delim` is optional (NULL defaults to ',').
 extern "C" void csv_read_row(
@@ -42,6 +48,19 @@ extern "C" void csv_read_row(
         default:               *ierr = csv::bad_type;            return;
     }
 
-    const std::string_view rest = in.rest();
-    csv_read_row_setcharpointer(stream, rest.empty() ? nullptr : rest.data(), rest.size());
+    advance(stream, in);
+}
+
+// Skip `skiprows` lines, then all lines starting with `comments`. Both are optional (NULL).
+extern "C" void csv_skip(
+        CFI_cdesc_t *stream,
+        const int *skiprows,
+        const CFI_cdesc_t *comments)
+{
+    if (stream->base_addr == nullptr) return;
+
+    csv::Scanner in(*stream);
+    csv::skip(in, skiprows ? *skiprows : 0,
+              comments ? csv::Scanner(*comments).rest() : std::string_view());
+    advance(stream, in);
 }

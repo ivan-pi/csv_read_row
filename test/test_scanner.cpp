@@ -119,8 +119,43 @@ static void test_rows() {
     CHECK(read_row<int>("99999999999", ',', 1).is(csv::bad_number, {}, "99999999999"));
 }
 
+// What is left of `text` after skipping
+static std::string_view skip(std::string_view text, int rows, std::string_view comments) {
+    Scanner in(text);
+    csv::skip(in, rows, comments);
+    return in.rest();
+}
+
+static void test_skip() {
+    // rows, with every kind of line ending
+    CHECK(skip("t,x\n1,2\n3,4", 1, "") == "1,2\n3,4");
+    CHECK(skip("t,x\r\n1,2\r\n3,4", 2, "") == "3,4");
+    CHECK(skip("t,x\r1,2\r3,4", 1, "") == "1,2\r3,4");
+    CHECK(skip("\n\n1", 1, "") == "\n1");
+    CHECK(skip("t,x\n1", 0, "") == "t,x\n1");
+    CHECK(skip("t,x\n1", -1, "") == "t,x\n1");
+    CHECK(skip("t,x\n1", 2, "").empty());
+    CHECK(skip("t,x\n1", 99, "#").empty());
+    CHECK(skip("", 1, "#").empty());
+
+    // comments: any number of lines, possibly indented or of more than one character
+    CHECK(skip("# a\n#\n \t# b\n1 # c\n# d", 0, "#") == "1 # c\n# d");
+    CHECK(skip("// a\n/ b", 0, "//") == "/ b");
+    CHECK(skip("# a\n# b", 0, "#").empty());
+    CHECK(skip("#", 0, "##") == "#");
+    CHECK(skip("\n# a\n1", 0, "#") == "\n# a\n1");
+
+    // blanks before data are kept: with a tab delimiter they are an empty field
+    CHECK(skip("# a\n\t2", 0, "#") == "\t2");
+
+    // rows count comment lines too, and come first
+    CHECK(skip("# a\nt,x\n# b\n1", 2, "#") == "1");
+    CHECK(skip("# a\nt,x\n1", 1, "#") == "t,x\n1");
+}
+
 int main() {
     test_scanner();
+    test_skip();
     test_rows();
     if (failures == 0) std::cout << "All tests passed\n";
     return failures != 0;

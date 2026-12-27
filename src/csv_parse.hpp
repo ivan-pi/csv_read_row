@@ -28,12 +28,12 @@ enum Status : int {
 // Cursor over the unread text. All whitespace and delimiter rules live here.
 class Scanner {
 public:
-    Scanner(std::string_view text, char delim)
+    explicit Scanner(std::string_view text, char delim = ',')
         : p_(text.data()), end_(text.data() + text.size()), delim_(delim) {}
 
     // Scan a Fortran character scalar
-    Scanner(const CFI_cdesc_t &text, char delim)
-        : Scanner({static_cast<const char *>(text.base_addr), text.elem_len}, delim)
+    explicit Scanner(const CFI_cdesc_t &text, char delim = ',')
+        : Scanner(std::string_view(static_cast<const char *>(text.base_addr), text.elem_len), delim)
     {
         assert(text.rank == 0);
         assert(text.type == CFI_type_char);
@@ -58,6 +58,20 @@ public:
         const char *before = p_;
         skip_blanks();
         return accept(delim_) || (delim_ == ' ' && p_ != before);
+    }
+
+    // Consume the rest of the line, whatever it contains, and its end.
+    void skip_line() {
+        while (!at_eol()) ++p_;
+        accept('\r');
+        accept('\n');
+    }
+
+    // Is `word` next, possibly after blanks? Consumes nothing.
+    bool at_word(std::string_view word) const {
+        const char *q = p_;
+        while (q != end_ && (*q == ' ' || *q == '\t')) ++q;
+        return std::string_view(q, static_cast<std::size_t>(end_ - q)).substr(0, word.size()) == word;
     }
 
     // Consume a number. On failure nothing is consumed.
@@ -134,6 +148,13 @@ Status parse_row(Scanner &in, cdesc_ptr<T> out, int &nread) {
         if (!in.accept_delim() && !in.at_eol()) return bad_separator;
     }
     return ok;
+}
+
+// Skip `rows` lines, whatever they contain, then all lines that start with `comments`.
+inline void skip(Scanner &in, int rows, std::string_view comments) {
+    for (; rows > 0 && !in.rest().empty(); --rows) in.skip_line();
+    if (comments.empty()) return;
+    while (in.at_word(comments)) in.skip_line();
 }
 
 } // namespace csv

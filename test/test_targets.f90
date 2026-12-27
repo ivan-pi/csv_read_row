@@ -19,6 +19,7 @@ program test_targets
     complex(c_double) :: z(4)
     type(point) :: p(4)
     integer(c_int) :: nread, ierr
+    integer :: nrows
 
     text = "1,2,3,4"
 
@@ -64,6 +65,34 @@ program test_targets
     call check("empty row", nread == 0 .and. associated(stream))
     call csv_read_row(stream, d, nread, ierr)
     call check("last row", nread == 1 .and. d(1) == 3 .and. .not. associated(stream))
+
+    text = "# from a logger" // new_line('a') // "time,x" // new_line('a') // &
+           "1,2" // new_line('a') // "  # restarted" // new_line('a') // &
+           "3,4" // new_line('a') // "# end" // new_line('a')
+    d = 0; nrows = 0
+    stream => text
+    call csv_skip(stream, skiprows=2, comments='#')
+    do while (associated(stream))
+        nrows = nrows + 1
+        call csv_read_row(stream, d(2*nrows-1:2*nrows), nread, ierr)
+        call check("row between comments", nread == 2)
+        call csv_skip(stream, comments='#')
+    end do
+    call check("skip rows and comments", nrows == 2 .and. all(d == [1, 2, 3, 4]))
+
+    stream => text
+    call csv_skip(stream)
+    call check("skip nothing", len(stream) == len(text))
+    call csv_skip(stream, 1)
+    call check("skip one row", stream(1:6) == "time,x")
+    call csv_skip(stream, 100)
+    call check("skip past the end", .not. associated(stream))
+    call csv_skip(stream, 1, '#')
+    call check("skip without a stream", .not. associated(stream))
+
+    text = "// note" // new_line('a') // "1"
+    stream => text; call csv_skip(stream, comments="//")
+    call check("longer comment marker", stream == "1")
 
     text = "7.5"
     stream => text; call csv_read_row(stream, x, nread, ierr)
