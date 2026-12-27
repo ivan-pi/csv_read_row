@@ -159,25 +159,12 @@ but a comment after the numbers on a line (`1,2 # note`) is an error.
   and blanks.
 - [ragged_to_csr.f90](examples/ragged_to_csr.f90) uses `csv_row_too_wide` to read rows of unknown
   length into a growing array.
-- [column_stats.f90](examples/mmap/column_stats.f90) reads a memory-mapped file, see below.
+- [column_stats.f90](examples/mmap/column_stats.f90) prints statistics of each column of a
+  memory-mapped file, which can be larger than the memory of the machine. It uses
+  [fmmap](https://github.com/PierUgit/fmmap), which only this example needs.
 
-Run one with, for example, `fpm run --example delimiters`.
-
-## Reading a memory-mapped file
-
-`stream` can point at any text in memory, so a file can also be memory-mapped and read in place,
-even if it is larger than the memory of the machine.
-[column_stats.f90](examples/mmap/column_stats.f90) does this with
-[fmmap](https://github.com/PierUgit/fmmap) to print the minimum, mean and maximum of each column:
-
-```bash
-fpm run --example column_stats -- examples/mmap/data.csv
-```
-
-With CMake, configure with `-DCSV_READ_ROW_BUILD_MMAP_EXAMPLE=ON`. Only the example needs fmmap.
-Packages that depend on `csv_read_row` do not get it. If you use fmmap with ifx in your own code,
-compile with `-standard-semantics`: fmmap passes logicals to C, and ifx's default value for
-`.true.` can make the mapping fail.
+Run one with, for example, `fpm run --example delimiters`. CMake builds them too, but the last one
+only with `-DCSV_READ_ROW_BUILD_MMAP_EXAMPLE=ON`.
 
 ## Building
 

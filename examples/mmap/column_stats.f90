@@ -4,6 +4,10 @@
 ! than the memory of the machine.
 !
 ! Usage: column_stats file.csv
+!    or: fpm run --example column_stats -- examples/mmap/data.csv
+!
+! With ifx, compile fmmap and the code that uses it with -standard-semantics. fmmap passes
+! logicals to C, and the default value ifx has for .true. can make the mapping fail.
 program column_stats
     use, intrinsic :: iso_c_binding, only: c_char, c_double, c_f_pointer, c_int, c_size_t
     use fmmap, only: fmmap_t, FMMAP_OLD, fmmap_errmsg
