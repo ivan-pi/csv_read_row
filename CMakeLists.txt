@@ -5,6 +5,7 @@ option(CSV_READ_ROW_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 option(CSV_READ_ROW_BUILD_BENCHMARK "Build the benchmark" OFF)
 option(CSV_READ_ROW_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
 option(CSV_READ_ROW_BUILD_MMAP_EXAMPLE "Build the mmap example (downloads fmmap)" OFF)
+option(CSV_READ_ROW_USE_CFI_SETPOINTER "Needs a runtime with the Fortran 2023 CFI_setpointer" OFF)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
@@ -23,9 +24,12 @@ if(NOT CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
     DESTINATION "${PROJECT_BINARY_DIR}/binding")
 endif()
 
-add_library(csv_read_row
-  src/csv_read_row.cpp
-  src/csv_read_row_setcharpointer.f90)
+add_library(csv_read_row src/csv_read_row.cpp)
+if(CSV_READ_ROW_USE_CFI_SETPOINTER)
+  target_compile_definitions(csv_read_row PRIVATE CSV_READ_ROW_USE_CFI_SETPOINTER)
+else()
+  target_sources(csv_read_row PRIVATE src/csv_read_row_setcharpointer.f90)
+endif()
 add_library(csv_read_row::csv_read_row ALIAS csv_read_row)
 target_compile_features(csv_read_row PUBLIC cxx_std_17)
 target_include_directories(csv_read_row

@@ -1,18 +1,49 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <string_view>
 
 #include "csv_parse.hpp"
 
-// Implemented in csv_read_row_setcharpointer.f90: only Fortran can set a deferred-length pointer portably.
+// Point the stream at the text that was not consumed, or nullify it if there is none.
+#ifdef CSV_READ_ROW_USE_CFI_SETPOINTER
+
+// Since Fortran 2023, CFI_setpointer can change the length of a deferred-length character pointer.
+static void advance(CFI_cdesc_t *stream, const csv::Scanner &in) {
+    const std::string_view rest = in.rest();
+    int status;
+    if (rest.empty()) { // CFI_establish does not take a length of zero
+        status = CFI_setpointer(stream, nullptr, nullptr);
+    } else {
+        CFI_CDESC_T(0) buffer; /* character scalar */
+        auto *target = reinterpret_cast<CFI_cdesc_t *>(&buffer);
+        status = CFI_establish(target, const_cast<char *>(rest.data()), CFI_attribute_pointer,
+                               stream->type, rest.size(), 0, nullptr);
+        if (status == CFI_SUCCESS) status = CFI_setpointer(stream, target, nullptr);
+    }
+    // A Fortran 2018 runtime reports an error, or leaves the length as it was. Not an assertion:
+    // release builds need the check too, or the next call could read past the end of the text.
+    if (status != CFI_SUCCESS || (!rest.empty() && stream->elem_len != rest.size())) {
+        std::fputs("csv_read_row: CFI_setpointer cannot change the length of a string. "
+                   "Build without CSV_READ_ROW_USE_CFI_SETPOINTER.\n", stderr);
+        std::abort();
+    }
+}
+
+#else
+
+// Implemented in csv_read_row_setcharpointer.f90: before Fortran 2023, only Fortran could change
+// the length of a deferred-length pointer, and most compilers still follow the old rule.
 extern "C" void csv_read_row_setcharpointer(CFI_cdesc_t *result, const char *src, size_t len);
 
-// Point the stream at the text that was not consumed, or nullify it if there is none.
 static void advance(CFI_cdesc_t *stream, const csv::Scanner &in) {
     const std::string_view rest = in.rest();
     csv_read_row_setcharpointer(stream, rest.empty() ? nullptr : rest.data(), rest.size());
 }
+
+#endif
 
 // Read one delimited row into a Fortran 1D array (contiguous or strided) of float, double, int8,
 // int16, int32, or int64. `delim` is optional (NULL defaults to ',').
