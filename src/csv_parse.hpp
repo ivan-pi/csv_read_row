@@ -13,12 +13,16 @@ namespace csv {
 // Keep in step with include/csv_read_row.inc
 enum Status : int {
     ok            =  0,
-    bad_number    =  1,
-    bad_separator =  2,  // unexpected character after number
-    row_too_wide  =  3,  // row has more columns than destination array
-    no_stream     = -1,  // empty / disassociated stream
-    bad_target    = -2,  // unsupported rank or unallocated target
-    bad_type      = -3   // unsupported element type
+
+    // Positive: the caller can continue
+    row_too_wide  =  1,  // row has more columns than destination array
+
+    // Negative: errors
+    bad_number    = -1,  // not a number, or out of range
+    bad_separator = -2,  // unexpected character after number
+    no_stream     = -3,  // empty / disassociated stream
+    bad_target    = -4,  // unsupported rank or unallocated target
+    bad_type      = -5   // unsupported element type
 };
 
 // Cursor over the unread text. All whitespace and delimiter rules live here.

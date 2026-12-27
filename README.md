@@ -55,12 +55,14 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
 ```fortran
       enum, bind(c)
         enumerator :: csv_ok = 0
-        enumerator :: csv_bad_number = 1     ! or out of range
-        enumerator :: csv_bad_separator = 2  ! unexpected character
-        enumerator :: csv_row_too_wide = 3   ! call again to continue
-        enumerator :: csv_no_stream = -1     ! empty or not associated
-        enumerator :: csv_bad_target = -2    ! rank > 1 or unallocated
-        enumerator :: csv_bad_type = -3      ! unsupported type of row
+        ! Positive: not an error, call again to continue with the row
+        enumerator :: csv_row_too_wide = 1
+        ! Negative: errors
+        enumerator :: csv_bad_number = -1     ! or out of range
+        enumerator :: csv_bad_separator = -2  ! unexpected character
+        enumerator :: csv_no_stream = -3      ! empty or not associated
+        enumerator :: csv_bad_target = -4     ! rank > 1 or unallocated
+        enumerator :: csv_bad_type = -5       ! unsupported type of row
       end enum
 
       interface
@@ -80,18 +82,20 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
 | `stream` | Pointer to the text. It moves past the row that was read, and is nullified at the end. |
 | `row` | Where the values go |
 | `nread` | Number of values stored |
-| `ierr` | One of the codes below |
+| `ierr` | Status, one of the codes below |
 | `delim` | Delimiter, `','` by default. With `' '`, a run of blanks is one delimiter. |
+
+`ierr` is zero if all went well, positive if you can continue, and negative for an error:
 
 | `ierr` | Value | Meaning |
 |---|---|---|
 | `csv_ok` | 0 | The row was read |
-| `csv_bad_number` | 1 | A field is not a number, or is out of range |
-| `csv_bad_separator` | 2 | Unexpected character after a number |
-| `csv_row_too_wide` | 3 | More columns than elements in `row`. Call again to continue with the same row. |
-| `csv_no_stream` | -1 | `stream` is empty or not associated |
-| `csv_bad_target` | -2 | `row` has rank > 1 or is not allocated |
-| `csv_bad_type` | -3 | The type of `row` is not supported |
+| `csv_row_too_wide` | 1 | More columns than elements in `row`. Call again to continue with the same row. |
+| `csv_bad_number` | -1 | A field is not a number, or is out of range |
+| `csv_bad_separator` | -2 | Unexpected character after a number |
+| `csv_no_stream` | -3 | `stream` is empty or not associated |
+| `csv_bad_target` | -4 | `row` has rank > 1 or is not allocated |
+| `csv_bad_type` | -5 | The type of `row` is not supported |
 
 [test_csr_grow.f90](test/test_csr_grow.f90) uses `csv_row_too_wide` to read rows of unknown length
 into a growing array.

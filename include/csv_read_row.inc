@@ -2,12 +2,14 @@
 ! the declarations, after "implicit none". Works in free and fixed form.
       enum, bind(c)
         enumerator :: csv_ok = 0
-        enumerator :: csv_bad_number = 1     ! or out of range
-        enumerator :: csv_bad_separator = 2  ! unexpected character
-        enumerator :: csv_row_too_wide = 3   ! call again to continue
-        enumerator :: csv_no_stream = -1     ! empty or not associated
-        enumerator :: csv_bad_target = -2    ! rank > 1 or unallocated
-        enumerator :: csv_bad_type = -3      ! unsupported type of row
+        ! Positive: not an error, call again to continue with the row
+        enumerator :: csv_row_too_wide = 1
+        ! Negative: errors
+        enumerator :: csv_bad_number = -1     ! or out of range
+        enumerator :: csv_bad_separator = -2  ! unexpected character
+        enumerator :: csv_no_stream = -3      ! empty or not associated
+        enumerator :: csv_bad_target = -4     ! rank > 1 or unallocated
+        enumerator :: csv_bad_type = -5       ! unsupported type of row
       end enum
 
       interface
