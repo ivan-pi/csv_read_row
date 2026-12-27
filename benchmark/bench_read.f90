@@ -1,7 +1,9 @@
 ! Whole-file CSV reads: csv_read_row against native Fortran I/O.
-! Build once per element type: -DELEM="real(c_double)" -DROWFMT="'(*(f40.0))'"
-!                          or: -DELEM="integer(c_int32_t)" -DROWFMT="'(*(i40))'"
-! Usage: bench_read file ncols nrows
+!
+! Usage: bench_read [--int] file ncols nrows
+!
+! Reads the file into 64-bit reals, or into 32-bit integers with --int.
+! make_data.py writes suitable files.
 program bench_read
     use, intrinsic :: iso_c_binding
     use, intrinsic :: iso_fortran_env, only: int64
@@ -9,24 +11,43 @@ program bench_read
 
     include 'csv_read_row.inc'
 
+    character(len=*), parameter :: usage = "usage: bench_read [--int] file ncols nrows"
     integer, parameter :: nrep = 5
     character(len=256) :: file, arg
-    integer :: ncols, nrows, m
+    integer :: ncols, nrows, first, stat
+    logical :: use_int
     integer(int64) :: nbytes
-    ELEM, allocatable :: a(:,:), ref(:,:)
+    ! Only one pair is used, depending on --int
+    real(c_double), allocatable :: a(:,:), a_ref(:,:)
+    integer(c_int32_t), allocatable :: k(:,:), k_ref(:,:)
     real(c_double) :: t(nrep), t_load(nrep), base
 
-    call get_command_argument(1, file)
-    call get_command_argument(2, arg); read(arg, *) ncols
-    call get_command_argument(3, arg); read(arg, *) nrows
+    call get_command_argument(1, arg)
+    use_int = arg == "--int"
+    first = merge(2, 1, use_int)
+    if (command_argument_count() /= first + 2) error stop usage
+    call get_command_argument(first, file)
+    call get_command_argument(first + 1, arg); read(arg, *, iostat=stat) ncols
+    if (stat /= 0) error stop usage
+    call get_command_argument(first + 2, arg); read(arg, *, iostat=stat) nrows
+    if (stat /= 0) error stop usage
+
     inquire(file=file, size=nbytes)
-    allocate(a(ncols, nrows), ref(ncols, nrows))
-    a = 0; ref = 0
+    if (nbytes < 0) error stop "cannot find the file"
+    if (use_int) then
+        allocate(k(ncols, nrows))
+    else
+        allocate(a(ncols, nrows))
+    end if
 
     print '(3a,f0.1,a)', "== ", trim(file), "  (", nbytes / 1e6, " MB)"
     call run("csv_read_row (load + parse)", 1); base = minval(t)
     print '(a,f9.1,a)', "     of which loading the file", 1e3 * minval(t_load), " ms"
-    ref = a
+    if (use_int) then
+        k_ref = k
+    else
+        a_ref = a
+    end if
     call run("read(u,*) whole array", 2)
     call run("read(u,*) per row", 3)
     call run("read line, then read(line,*)", 4)
@@ -38,11 +59,15 @@ contains
         character(len=*), intent(in) :: name
         integer, intent(in) :: method
         integer(int64) :: c0, c1, rate
-        integer :: r
+        integer :: r, m
         character(len=12) :: check
 
         do r = 1, nrep
-            a = 0
+            if (use_int) then
+                k = 0
+            else
+                a = 0
+            end if
             call system_clock(c0, rate)
             select case (method)
             case (1); call read_fast(t_load(r))
@@ -57,7 +82,11 @@ contains
         check = "reference"
         if (method > 1) then
             check = "identical"
-            m = count(a /= ref)
+            if (use_int) then
+                m = count(k /= k_ref)
+            else
+                m = count(a /= a_ref)
+            end if
             if (m > 0) write(check, '(i0,a)') m, " differ"
         end if
         if (method == 1) base = minval(t)
@@ -86,8 +115,12 @@ contains
         i = 0
         do while (associated(stream))
             i = i + 1
-            call csv_read_row(stream, a(:, i), nread, ierr)
-            if (ierr /= 0 .or. nread /= ncols) error stop "parse failed"
+            if (use_int) then
+                call csv_read_row(stream, k(:, i), nread, ierr)
+            else
+                call csv_read_row(stream, a(:, i), nread, ierr)
+            end if
+            if (ierr /= csv_ok .or. nread /= ncols) error stop "parse failed"
         end do
         if (i /= nrows) error stop "wrong row count"
     end subroutine
@@ -95,7 +128,11 @@ contains
     subroutine read_whole()
         integer :: u
         open(newunit=u, file=file, status="old", action="read")
-        read(u, *) a
+        if (use_int) then
+            read(u, *) k
+        else
+            read(u, *) a
+        end if
         close(u)
     end subroutine
 
@@ -103,7 +140,11 @@ contains
         integer :: u, i
         open(newunit=u, file=file, status="old", action="read")
         do i = 1, nrows
-            read(u, *) a(:, i)
+            if (use_int) then
+                read(u, *) k(:, i)
+            else
+                read(u, *) a(:, i)
+            end if
         end do
         close(u)
     end subroutine
@@ -114,7 +155,11 @@ contains
         open(newunit=u, file=file, status="old", action="read")
         do i = 1, nrows
             read(u, '(a)') line
-            read(line, *) a(:, i)
+            if (use_int) then
+                read(line, *) k(:, i)
+            else
+                read(line, *) a(:, i)
+            end if
         end do
         close(u)
     end subroutine
@@ -124,7 +169,11 @@ contains
         integer :: u, i
         open(newunit=u, file=file, status="old", action="read")
         do i = 1, nrows
-            read(u, ROWFMT) a(:, i)
+            if (use_int) then
+                read(u, '(*(i40))') k(:, i)
+            else
+                read(u, '(*(f40.0))') a(:, i)
+            end if
         end do
         close(u)
     end subroutine
