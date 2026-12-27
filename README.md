@@ -127,7 +127,8 @@ while reading.
 `row` has to be a 1D array, which the compiler checks. For a single value, use an array with one
 element (`real :: a(1)`). For an assumed-size array (`a(*)`), pass a section such as `a(1:n)`.
 
-With ifx, `logical` arrays are not rejected, because ifx describes them as integers.
+> [!WARNING]
+> With ifx, `logical` arrays are not rejected, because ifx describes them as integers.
 
 ## Skipping headers and comments
 
