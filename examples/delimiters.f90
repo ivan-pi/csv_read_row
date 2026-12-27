@@ -1,4 +1,5 @@
-program test_csv
+! Read a table with a comma, semicolon, tab or blanks between the columns
+program delimiters
     use, intrinsic :: iso_c_binding
     implicit none
 

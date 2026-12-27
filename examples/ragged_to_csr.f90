@@ -1,4 +1,7 @@
-program test_csr_grow
+! Read rows of different lengths into compressed sparse row (CSR) storage. The length of
+! the data is not known in advance: when a row does not fit, csv_read_row returns
+! csv_row_too_wide, the array is doubled, and the next call continues with the same row.
+program ragged_to_csr
     use, intrinsic :: iso_c_binding
     implicit none
 

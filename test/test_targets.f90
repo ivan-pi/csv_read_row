@@ -1,4 +1,4 @@
-! Kinds of target: array sections, scalars, derived-type components, every element type
+! The Fortran interface: kinds of target, delimiters, reading several rows, status codes
 program test_targets
     use, intrinsic :: iso_c_binding
     implicit none
@@ -43,6 +43,27 @@ program test_targets
     stream => text; call csv_read_row(stream, d(1:4:2), nread, ierr)
     call check("row too wide", nread == 2 .and. ierr == csv_row_too_wide .and. all(d == [1, 0, 2, 0]), csv_row_too_wide)
     call check("stream continues the row", stream == "3,4", csv_row_too_wide)
+
+    call csv_read_row(stream, d(3:4), nread, ierr)
+    call check("rest of the row", nread == 2 .and. all(d == [1, 0, 3, 4]) .and. .not. associated(stream))
+
+    text = "1;2;3;4"
+    stream => text; call csv_read_row(stream, d, nread, ierr, delim=';')
+    call check("semicolon", nread == 4 .and. all(d == [1, 2, 3, 4]))
+    text = "4" // achar(9) // "3" // achar(9) // "2" // achar(9) // "1"
+    stream => text; call csv_read_row(stream, d, nread, ierr, delim=achar(9))
+    call check("tab", nread == 4 .and. all(d == [4, 3, 2, 1]))
+    text = "  1   2 3  4 "
+    stream => text; call csv_read_row(stream, d, nread, ierr, delim=' ')
+    call check("blanks", nread == 4 .and. all(d == [1, 2, 3, 4]))
+
+    text = "1,2" // new_line('a') // new_line('a') // "3" // new_line('a')
+    stream => text; call csv_read_row(stream, d, nread, ierr)
+    call check("first row", nread == 2 .and. all(d(1:2) == [1, 2]) .and. associated(stream))
+    call csv_read_row(stream, d, nread, ierr)
+    call check("empty row", nread == 0 .and. associated(stream))
+    call csv_read_row(stream, d, nread, ierr)
+    call check("last row", nread == 1 .and. d(1) == 3 .and. .not. associated(stream))
 
     text = "7.5"
     stream => text; call csv_read_row(stream, x, nread, ierr)

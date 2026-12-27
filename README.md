@@ -97,8 +97,15 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
 | `csv_bad_target` | -4 | `row` has rank > 1 or is not allocated |
 | `csv_bad_type` | -5 | The type of `row` is not supported |
 
-[test_csr_grow.f90](test/test_csr_grow.f90) uses `csv_row_too_wide` to read rows of unknown length
-into a growing array.
+## More examples
+
+- [delimiters.f90](examples/delimiters.f90) reads tables separated by commas, semicolons, tabs
+  and blanks.
+- [ragged_to_csr.f90](examples/ragged_to_csr.f90) uses `csv_row_too_wide` to read rows of unknown
+  length into a growing array.
+- [column_stats.f90](examples/mmap/column_stats.f90) reads a memory-mapped file, see below.
+
+Run one with, for example, `fpm run --example delimiters`.
 
 ## Reading a memory-mapped file
 
@@ -111,7 +118,7 @@ even if it is larger than the memory of the machine.
 fpm run --example column_stats -- examples/mmap/data.csv
 ```
 
-With CMake, configure with `-DCSV_READ_ROW_BUILD_EXAMPLES=ON`. Only the example needs fmmap.
+With CMake, configure with `-DCSV_READ_ROW_BUILD_MMAP_EXAMPLE=ON`. Only the example needs fmmap.
 Packages that depend on `csv_read_row` do not get it. If you use fmmap with ifx in your own code,
 compile with `-standard-semantics`: fmmap passes logicals to C, and ifx's default value for
 `.true.` can make the mapping fail.

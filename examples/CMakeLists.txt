@@ -1,0 +1,8 @@
+foreach(name delimiters ragged_to_csr)
+  add_executable(${name} ${name}.f90)
+  target_link_libraries(${name} PRIVATE csv_read_row)
+  set_target_properties(${name} PROPERTIES LINKER_LANGUAGE Fortran)
+  if(CSV_READ_ROW_BUILD_TESTS)
+    add_test(NAME example_${name} COMMAND ${name})
+  endif()
+endforeach()

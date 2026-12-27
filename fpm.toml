@@ -7,6 +7,22 @@ copyright = "Copyright (c) 2026, Ivan Pribec"
 [build]
 link = ["stdc++"]
 
+# Listed because fpm cannot tell by itself that a C++ file is a program
+[[test]]
+name = "test_scanner"
+source-dir = "test"
+main = "test_scanner.cpp"
+
+[[example]]
+name = "delimiters"
+source-dir = "examples"
+main = "delimiters.f90"
+
+[[example]]
+name = "ragged_to_csr"
+source-dir = "examples"
+main = "ragged_to_csr.f90"
+
 [[example]]
 name = "column_stats"
 source-dir = "examples/mmap"
