@@ -3,7 +3,7 @@ program delimiters
     use, intrinsic :: iso_c_binding
     implicit none
 
-    include 'csv_read_row.inc'
+    include 'csv_read_row.fi'
 
     integer, parameter :: n = 3
     character(len=1), parameter :: nl = new_line('a')
