@@ -1,6 +1,9 @@
-! Read rows of different lengths into compressed sparse row (CSR) storage. The length of
-! the data is not known in advance: when a row does not fit, csv_read_row returns
-! csv_row_too_wide, the array is doubled, and the next call continues with the same row.
+! Read rows of different lengths into compressed sparse row (CSR) storage, in two ways:
+!
+! 1. Nothing is known in advance (real values). When a row does not fit, csv_read_row returns
+!    csv_row_too_wide, the array is doubled, and the next call continues with the same row.
+! 2. The maximum row length is known (integers, the adjacency list of a graph). There is
+!    always room for a whole row, so each row takes one call.
 program ragged_to_csr
     use, intrinsic :: iso_c_binding
     implicit none
@@ -8,15 +11,17 @@ program ragged_to_csr
     include 'csv_read_row.fi'
 
     character(len=1), parameter :: nl = new_line('a')
+    integer, parameter :: max_neighbours = 3
     character(len=:, kind=c_char), allocatable, target :: ragged_csv
     character(len=:, kind=c_char), pointer :: stream
 
     real(c_double), allocatable :: values(:)
-    integer, allocatable :: row_ptr(:)
+    integer, allocatable :: row_ptr(:), neighbours(:)
 
     integer(c_int) :: nread, ierr
     integer :: nrows, pos, r
 
+    ! 1. Real values, rows of unknown length
     ! Ragged CSV with an empty row (row 2) and varying row lengths
     ragged_csv = "1.0, 2.0, 3.0"                // nl // &
                  ""                             // nl // &
@@ -62,6 +67,40 @@ program ragged_to_csr
     print '(A,*(I0,1X))', "row_ptr = ", row_ptr
     do r = 1, nrows
         print '(A,I0,A,*(F6.1))', "  row ", r, ":", values(row_ptr(r) : row_ptr(r + 1) - 1)
+    end do
+
+    ! 2. Integers, at most max_neighbours in a row
+    ! Row i lists the neighbours of node i in a graph. Node 4 has none.
+    ragged_csv = "2, 3, 5" // nl // &
+                 "1, 3"    // nl // &
+                 "1, 2"    // nl // &
+                 ""        // nl // &
+                 "1"       // nl
+
+    allocate(neighbours(max_neighbours))
+    row_ptr = [1]
+    nrows = 0
+    pos = 1
+
+    stream => ragged_csv
+    do while (associated(stream))
+        nrows = nrows + 1
+        if (pos + max_neighbours - 1 > size(neighbours)) then
+            call resize_int(neighbours, 2 * size(neighbours))
+        end if
+
+        ! A longer row than promised gives csv_row_too_wide, which is an error here
+        call csv_read_row(stream, neighbours(pos:pos+max_neighbours-1), nread, ierr)
+        if (ierr /= csv_ok) error stop "cannot read the graph"
+        pos = pos + nread
+        row_ptr = [row_ptr, pos]
+    end do
+    call resize_int(neighbours, pos - 1)
+
+    print '(/,A,I0,A,I0)', "Graph: nodes = ", nrows, ", edges = ", size(neighbours) / 2
+    print '(A,*(I0,1X))', "row_ptr = ", row_ptr
+    do r = 1, nrows
+        print '(A,I0,A,*(1X,I0))', "  node ", r, ":", neighbours(row_ptr(r) : row_ptr(r + 1) - 1)
     end do
 
 contains
