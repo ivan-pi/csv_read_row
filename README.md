@@ -1,0 +1,114 @@
+# csv_read_row
+
+Read numeric CSV data into Fortran arrays, one row at a time.
+
+- Works on text in memory, and stores into an array you provide. It allocates nothing.
+- Reads `real(c_float)`, `real(c_double)`, `integer(c_int32_t)` and `integer(c_int64_t)`.
+- The target can be a scalar, an array or an array section such as `a(i, :)`.
+- Uses a comma, semicolon, tab, space or any other single character as the delimiter.
+- Rows can have different lengths.
+
+It reads **numbers only**. Quoted strings and empty fields (`1,,3`) are errors, and so are a
+leading `+` and exponents written with `d` (`1.0d0`). Skip a header line before the first call.
+
+## Example
+
+```fortran
+program example
+    use, intrinsic :: iso_c_binding, only: c_char, c_double, c_int
+    implicit none
+
+    include 'csv_read_row.inc'
+
+    character(len=:, kind=c_char), allocatable, target :: text
+    character(len=:, kind=c_char), pointer :: stream
+    real(c_double) :: row(3)
+    integer(c_int) :: nread, ierr
+    integer :: u, nbytes
+
+    ! Load the whole file
+    open(newunit=u, file="data.csv", access="stream", form="unformatted", &
+         status="old", action="read")
+    inquire(unit=u, size=nbytes)
+    allocate(character(len=nbytes) :: text)
+    read(u) text
+    close(u)
+
+    stream => text
+    do while (associated(stream))
+        call csv_read_row(stream, row, nread, ierr)
+        if (ierr /= csv_ok) error stop "cannot read data.csv"
+        print *, row(1:nread)
+    end do
+end program
+```
+
+## Interface
+
+```fortran
+call csv_read_row(stream, row, nread, ierr [, delim])
+```
+
+There is no module to `use`. Put `include 'csv_read_row.inc'` after `implicit none`, or paste
+the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
+
+```fortran
+      enum, bind(c)
+        enumerator :: csv_ok = 0
+        enumerator :: csv_bad_number = 1     ! or out of range
+        enumerator :: csv_bad_separator = 2  ! unexpected character
+        enumerator :: csv_row_too_wide = 3   ! call again to continue
+        enumerator :: csv_no_stream = -1     ! empty or not associated
+        enumerator :: csv_bad_target = -2    ! rank > 1 or unallocated
+        enumerator :: csv_bad_type = -3      ! unsupported type of row
+      end enum
+
+      interface
+        subroutine csv_read_row(stream, row, nread, ierr, delim) bind(c)
+        use, intrinsic :: iso_c_binding, only: c_char, c_int
+        implicit none
+        character(len=:,kind=c_char), pointer, intent(inout) :: stream
+        type(*), dimension(..), intent(inout) :: row
+        integer(c_int), intent(out) :: nread, ierr
+        character(len=1,kind=c_char), intent(in), optional :: delim
+        end subroutine csv_read_row
+      end interface
+```
+
+| Argument | Meaning |
+|---|---|
+| `stream` | Pointer to the text. It moves past the row that was read, and is nullified at the end. |
+| `row` | Where the values go |
+| `nread` | Number of values stored |
+| `ierr` | One of the codes below |
+| `delim` | Delimiter, `','` by default. With `' '`, a run of blanks is one delimiter. |
+
+| `ierr` | Value | Meaning |
+|---|---|---|
+| `csv_ok` | 0 | The row was read |
+| `csv_bad_number` | 1 | A field is not a number, or is out of range |
+| `csv_bad_separator` | 2 | Unexpected character after a number |
+| `csv_row_too_wide` | 3 | More columns than elements in `row`. Call again to continue with the same row. |
+| `csv_no_stream` | -1 | `stream` is empty or not associated |
+| `csv_bad_target` | -2 | `row` has rank > 1 or is not allocated |
+| `csv_bad_type` | -3 | The type of `row` is not supported |
+
+[test_csr_grow.f90](test/test_csr_grow.f90) uses `csv_row_too_wide` to read rows of unknown length
+into a growing array.
+
+## Building
+
+You need a C++17 compiler and a Fortran compiler that supports Fortran 2018 C descriptors.
+
+```bash
+cmake -S . -B build && cmake --build build && ctest --test-dir build
+```
+
+Then link to the `csv_read_row` target, which also adds the include directory. With gfortran, `fpm build` also works.
+
+## Licence
+
+BSD 3-Clause, see [LICENSE](LICENSE).
+
+Numbers are parsed by [fast_float](https://github.com/fastfloat/fast_float), included as
+`src/fast_float.h` under its own licence (Apache 2.0, MIT or Boost; the texts are in the file).

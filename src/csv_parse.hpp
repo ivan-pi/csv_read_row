@@ -1,0 +1,135 @@
+#pragma once
+
+#include <cassert>
+#include <cstddef>
+#include <string_view>
+#include <system_error>
+#include <ISO_Fortran_binding.h>
+
+#include "fast_float.h"
+
+namespace csv {
+
+// Keep in step with include/csv_read_row.inc
+enum Status : int {
+    ok            =  0,
+    bad_number    =  1,
+    bad_separator =  2,  // unexpected character after number
+    row_too_wide  =  3,  // row has more columns than destination array
+    no_stream     = -1,  // empty / disassociated stream
+    bad_target    = -2,  // unsupported rank or unallocated target
+    bad_type      = -3   // unsupported element type
+};
+
+// Cursor over the unread text. All whitespace and delimiter rules live here.
+class Scanner {
+public:
+    Scanner(std::string_view text, char delim)
+        : p_(text.data()), end_(text.data() + text.size()), delim_(delim) {}
+
+    // Scan a Fortran character scalar
+    Scanner(const CFI_cdesc_t &text, char delim)
+        : Scanner({static_cast<const char *>(text.base_addr), text.elem_len}, delim)
+    {
+        assert(text.rank == 0);
+        assert(text.type == CFI_type_char);
+    }
+
+    // The text not consumed yet
+    std::string_view rest() const { return {p_, static_cast<std::size_t>(end_ - p_)}; }
+
+    bool at_eol() const { return p_ == end_ || *p_ == '\r' || *p_ == '\n'; }
+
+    // Skip blanks, then consume "\n", "\r\n", "\r" or the end of the text.
+    bool accept_eol() {
+        skip_blanks();
+        if (!at_eol()) return false;
+        accept('\r');
+        accept('\n');
+        return true;
+    }
+
+    // Skip blanks, then consume a delimiter. For ' ' the skipped blanks were the delimiter.
+    bool accept_delim() {
+        const char *before = p_;
+        skip_blanks();
+        return accept(delim_) || (delim_ == ' ' && p_ != before);
+    }
+
+    // Consume a number. On failure nothing is consumed.
+    template <typename T>
+    bool accept_number(T &val) {
+        const auto [ptr, ec] = fast_float::from_chars(p_, end_, val);
+        if (ec != std::errc{}) return false;
+        p_ = ptr;
+        return true;
+    }
+
+private:
+    // A tab is padding unless it is the delimiter. A space is always skippable: when it is
+    // the delimiter, a run of blanks counts as one separator (see accept_delim).
+    bool at_blank() const {
+        return p_ < end_ && (*p_ == ' ' || (*p_ == '\t' && delim_ != '\t'));
+    }
+
+    void skip_blanks() { while (at_blank()) ++p_; }
+
+    bool accept(char c) {
+        if (p_ == end_ || *p_ != c) return false;
+        ++p_;
+        return true;
+    }
+
+    const char *p_;
+    const char *end_;
+    char delim_;
+};
+
+// Typed, non-owning view of a Fortran descriptor: a cut-down Fcpp::cdesc_ptr
+// (https://github.com/ivan-pi/Fcpp) that also takes a scalar, seen as an array of extent 1.
+// The descriptor is read once, up front: going back to it for every element costs about 20%.
+template <typename T>
+class cdesc_ptr {
+public:
+    explicit cdesc_ptr(const CFI_cdesc_t *ptr)
+        : base_addr_(static_cast<char *>(ptr->base_addr)),
+          extent_(ptr->rank == 0 ? 1 : ptr->dim[0].extent),
+          stride_(ptr->rank == 0 ? 0 : ptr->dim[0].sm)
+    {
+        assert(ptr->rank <= 1);
+        assert(ptr->elem_len == sizeof(T));
+    }
+
+    // Contiguous C++ array, so that parse_row can be used without a descriptor
+    cdesc_ptr(T *data, CFI_index_t n)
+        : base_addr_(reinterpret_cast<char *>(data)), extent_(n), stride_(sizeof(T)) {}
+
+    CFI_index_t extent() const { return extent_; }
+
+    T &operator[](CFI_index_t idx) const {
+        return *reinterpret_cast<T *>(base_addr_ + idx * stride_);
+    }
+
+private:
+    char *base_addr_;
+    CFI_index_t extent_;
+    CFI_index_t stride_;  // in bytes, and signed: row(n:1:-1) has a negative stride
+};
+
+// Read one row into `out`. On row_too_wide, `in` is left at the first number that did not fit.
+template <typename T>
+Status parse_row(Scanner &in, cdesc_ptr<T> out, int &nread) {
+    nread = 0;
+    while (!in.accept_eol()) {
+        if (nread == out.extent()) return row_too_wide;
+
+        T val{};
+        if (!in.accept_number(val)) return bad_number;
+        out[nread++] = val;
+
+        if (!in.accept_delim() && !in.at_eol()) return bad_separator;
+    }
+    return ok;
+}
+
+} // namespace csv

@@ -1,0 +1,82 @@
+! Kinds of target: array sections, scalars, derived-type components, every element type
+program test_targets
+    use, intrinsic :: iso_c_binding
+    implicit none
+
+    include 'csv_read_row.inc'
+
+    type, bind(c) :: point
+        real(c_double) :: x
+        integer(c_int32_t) :: k
+    end type
+
+    character(len=:, kind=c_char), allocatable, target :: text
+    character(len=:, kind=c_char), pointer :: stream
+    real(c_double) :: d(4), x, m(2,2)
+    real(c_float) :: f(4)
+    integer(c_int32_t) :: i4(4)
+    integer(c_int64_t) :: i8(4)
+    complex(c_double) :: z(4)
+    type(point) :: p(4)
+    integer(c_int) :: nread, ierr
+
+    text = "1,2,3,4"
+
+    stream => text; call csv_read_row(stream, d, nread, ierr)
+    call check("real64", nread == 4 .and. all(d == [1, 2, 3, 4]))
+    call check("stream is nullified at the end", .not. associated(stream))
+    stream => text; call csv_read_row(stream, f, nread, ierr)
+    call check("real32", nread == 4 .and. all(f == [1, 2, 3, 4]))
+    stream => text; call csv_read_row(stream, i4, nread, ierr)
+    call check("int32", nread == 4 .and. all(i4 == [1, 2, 3, 4]))
+    stream => text; call csv_read_row(stream, i8, nread, ierr)
+    call check("int64", nread == 4 .and. all(i8 == [1, 2, 3, 4]))
+
+    stream => text; call csv_read_row(stream, d(4:1:-1), nread, ierr)
+    call check("reversed section", nread == 4 .and. all(d == [4, 3, 2, 1]))
+
+    p%x = 0; p%k = -1
+    stream => text; call csv_read_row(stream, p%x, nread, ierr)
+    call check("component", nread == 4 .and. all(p%x == [1, 2, 3, 4]) .and. all(p%k == -1))
+
+    d = 0
+    stream => text; call csv_read_row(stream, d(1:4:2), nread, ierr)
+    call check("row too wide", nread == 2 .and. ierr == csv_row_too_wide .and. all(d == [1, 0, 2, 0]), csv_row_too_wide)
+    call check("stream continues the row", stream == "3,4", csv_row_too_wide)
+
+    text = "7.5"
+    stream => text; call csv_read_row(stream, x, nread, ierr)
+    call check("scalar", nread == 1 .and. x == 7.5_c_double)
+
+    call csv_read_row(stream, x, nread, ierr)
+    call check("no stream", nread == 0, csv_no_stream)
+    stream => text; call csv_read_row(stream, z, nread, ierr)
+    call check("unsupported type", nread == 0 .and. associated(stream), csv_bad_type)
+
+    stream => text; call csv_read_row(stream, m, nread, ierr)
+    call check("rank 2", nread == 0, csv_bad_target)
+
+    text = "1,x"
+    stream => text; call csv_read_row(stream, d, nread, ierr)
+    call check("bad number", nread == 1 .and. stream == "x", csv_bad_number)
+    text = "1 2"
+    stream => text; call csv_read_row(stream, d, nread, ierr)
+    call check("bad separator", nread == 1 .and. stream == "2", csv_bad_separator)
+
+    print '(a)', "All tests passed"
+
+contains
+
+    subroutine check(name, passed, expected_ierr)
+        character(len=*), intent(in) :: name
+        logical, intent(in) :: passed
+        integer(c_int), intent(in), optional :: expected_ierr
+        integer(c_int) :: expected
+        expected = csv_ok
+        if (present(expected_ierr)) expected = expected_ierr
+        if (passed .and. ierr == expected) return
+        print '(3a,i0)', "FAILED: ", name, ", ierr = ", ierr
+        error stop 1
+    end subroutine
+
+end program
