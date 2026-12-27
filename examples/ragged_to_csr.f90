@@ -2,8 +2,8 @@
 !
 ! 1. Nothing is known in advance (real values). When a row does not fit, csv_read_row returns
 !    csv_row_too_wide, the array is doubled, and the next call continues with the same row.
-! 2. The maximum row length is known (integers, the adjacency list of a graph). There is
-!    always room for a whole row, so each row takes one call.
+! 2. The maximum row length is guaranteed (integers, the adjacency list of a graph). With
+!    room for that many values before each call, a row always fits and takes one call.
 program ragged_to_csr
     use, intrinsic :: iso_c_binding
     implicit none
@@ -77,25 +77,29 @@ program ragged_to_csr
                  ""        // nl // &
                  "1"       // nl
 
-    allocate(neighbours(max_neighbours))
-    row_ptr = [1]
+    deallocate(row_ptr)
+    allocate(row_ptr(2), neighbours(max_neighbours))
+    row_ptr(1) = 1
     nrows = 0
     pos = 1
 
     stream => ragged_csv
     do while (associated(stream))
         nrows = nrows + 1
+        if (nrows + 1 > size(row_ptr)) call resize_int(row_ptr, 2 * size(row_ptr))
+
+        ! Make sure that a row of max_neighbours values fits
         if (pos + max_neighbours - 1 > size(neighbours)) then
             call resize_int(neighbours, 2 * size(neighbours))
         end if
 
-        ! A longer row than promised gives csv_row_too_wide, which is an error here
-        call csv_read_row(stream, neighbours(pos:pos+max_neighbours-1), nread, ierr)
+        call csv_read_row(stream, neighbours(pos:), nread, ierr)
         if (ierr /= csv_ok) error stop "cannot read the graph"
         pos = pos + nread
-        row_ptr = [row_ptr, pos]
+        row_ptr(nrows + 1) = pos
     end do
     call resize_int(neighbours, pos - 1)
+    call resize_int(row_ptr, nrows + 1)
 
     print '(/,A,I0,A,I0)', "Graph: nodes = ", nrows, ", edges = ", size(neighbours) / 2
     print '(A,*(I0,1X))', "row_ptr = ", row_ptr
