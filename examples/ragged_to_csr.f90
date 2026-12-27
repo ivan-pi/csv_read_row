@@ -16,7 +16,7 @@ program ragged_to_csr
     character(len=:, kind=c_char), pointer :: stream
 
     real(c_double), allocatable :: values(:)
-    integer, allocatable :: row_ptr(:), neighbours(:)
+    integer, allocatable :: row_ptr(:), ja(:)
 
     integer(c_int) :: nread, ierr
     integer :: nrows, pos, r
@@ -70,7 +70,8 @@ program ragged_to_csr
     end do
 
     ! 2. Integers, at most max_neighbours in a row
-    ! Row i lists the neighbours of node i in a graph. Node 4 has none.
+    ! Row i lists the neighbours of node i in a graph. Node 4 has none. In CSR terms they are
+    ! the column indices ja of row i: ja(row_ptr(i) : row_ptr(i + 1) - 1)
     ragged_csv = "2, 3, 5" // nl // &
                  "1, 3"    // nl // &
                  "1, 2"    // nl // &
@@ -78,7 +79,7 @@ program ragged_to_csr
                  "1"       // nl
 
     deallocate(row_ptr)
-    allocate(row_ptr(2), neighbours(max_neighbours))
+    allocate(row_ptr(2), ja(max_neighbours))
     row_ptr(1) = 1
     nrows = 0
     pos = 1
@@ -89,22 +90,21 @@ program ragged_to_csr
         if (nrows + 1 > size(row_ptr)) call resize_int(row_ptr, 2 * size(row_ptr))
 
         ! Make sure that a row of max_neighbours values fits
-        if (pos + max_neighbours - 1 > size(neighbours)) then
-            call resize_int(neighbours, 2 * size(neighbours))
-        end if
+        if (pos + max_neighbours - 1 > size(ja)) call resize_int(ja, 2 * size(ja))
 
-        call csv_read_row(stream, neighbours(pos:), nread, ierr)
+        call csv_read_row(stream, ja(pos:), nread, ierr)
         if (ierr /= csv_ok) error stop "cannot read the graph"
         pos = pos + nread
         row_ptr(nrows + 1) = pos
     end do
-    call resize_int(neighbours, pos - 1)
+    call resize_int(ja, pos - 1)
     call resize_int(row_ptr, nrows + 1)
 
-    print '(/,A,I0,A,I0)', "Graph: nodes = ", nrows, ", edges = ", size(neighbours) / 2
+    print '(/,A,I0,A,I0)', "Graph: nodes = ", nrows, ", edges = ", size(ja) / 2
     print '(A,*(I0,1X))', "row_ptr = ", row_ptr
+    print '(A,*(I0,1X))', "ja = ", ja
     do r = 1, nrows
-        print '(A,I0,A,*(1X,I0))', "  node ", r, ":", neighbours(row_ptr(r) : row_ptr(r + 1) - 1)
+        print '(A,I0,A,*(1X,I0))', "  node ", r, ":", ja(row_ptr(r) : row_ptr(r + 1) - 1)
     end do
 
 contains
