@@ -19,7 +19,7 @@ enum Status : int {
     row_too_wide  =  1,  // row has more columns than destination array
 
     // Negative: errors
-    bad_number    = -1,  // not a number, or out of range
+    bad_number    = -1,  // not a number, or too large
     bad_separator = -2,  // unexpected character after number
     no_stream     = -3,  // empty / disassociated stream
     bad_target    = -4,  // not an allocated 1D array
@@ -90,12 +90,24 @@ public:
                 return fast_float::from_chars_advanced(p_, end_, val,
                                                        fast_float::parse_options(format));
         }();
-        if (ec != std::errc{}) return false;
+        if (ec != std::errc{}) {
+            if constexpr (std::is_floating_point_v<T>) return accept_underflow(ptr, ec, val);
+            return false;
+        }
         p_ = ptr;
         return true;
     }
 
 private:
+    // Too small for T: fast_float has set val to zero, which is what Fortran reads too.
+    // Kept out of accept_number, where this rare case would make all reals up to 6% slower.
+    template <typename T>
+    [[gnu::noinline, gnu::cold]] bool accept_underflow(const char *ptr, std::errc ec, T val) {
+        if (ec != std::errc::result_out_of_range || val != T(0)) return false;
+        p_ = ptr;
+        return true;
+    }
+
     // A tab is padding unless it is the delimiter. A space is always skippable: when it is
     // the delimiter, a run of blanks counts as one separator (see accept_delim).
     bool at_blank() const {

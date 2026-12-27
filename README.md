@@ -15,13 +15,13 @@ comment lines with [`csv_skip`](#skipping-headers-and-comments).
 
 Numbers can have a leading `+`, and reals can have a Fortran exponent: `1.0d0`, or `1.0+300` as
 Fortran writes three-digit exponents. As in Fortran, this means that `2026-12` is read into a real
-as 2026e-12.
+as 2026e-12. A real that is too small for its type becomes zero.
 
 ## Example
 
 ```fortran
 program example
-    use, intrinsic :: iso_c_binding, only: c_char, c_double, c_int
+    use, intrinsic :: iso_c_binding, only: c_char, c_double, c_int, c_int64_t
     implicit none
 
     include 'csv_read_row.fi'
@@ -29,7 +29,8 @@ program example
     character(len=:, kind=c_char), allocatable, target :: text
     real(c_double) :: row(3)
     integer(c_int) :: nread, ierr
-    integer :: u, nbytes
+    integer(c_int64_t) :: nbytes
+    integer :: u
 
     ! Load the whole file
     open(newunit=u, file="data.csv", access="stream", form="unformatted", &
@@ -87,7 +88,7 @@ the contents of [csv_read_row.fi](include/csv_read_row.fi) there instead:
         ! Positive: not an error, call again to continue with the row
         enumerator :: csv_row_too_wide = 1
         ! Negative: errors
-        enumerator :: csv_bad_number = -1     ! or out of range
+        enumerator :: csv_bad_number = -1     ! or too large
         enumerator :: csv_bad_separator = -2  ! unexpected character
         enumerator :: csv_no_stream = -3      ! empty or not associated
         enumerator :: csv_bad_target = -4     ! not a usable 1D array
@@ -118,7 +119,7 @@ while reading.
 |---|---|---|
 | `csv_ok` | 0 | The row was read |
 | `csv_row_too_wide` | 1 | More columns than elements in `row`. Call again to continue with the same row. |
-| `csv_bad_number` | -1 | A field is not a number, or is out of range |
+| `csv_bad_number` | -1 | A field is not a number, or is too large for the type of `row` |
 | `csv_bad_separator` | -2 | Unexpected character after a number |
 | `csv_no_stream` | -3 | `stream` is empty or not associated |
 | `csv_bad_target` | -4 | `row` is not allocated, or was passed as something other than a 1D array through an old copy of the interface |

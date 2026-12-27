@@ -123,6 +123,12 @@ static void test_rows() {
     CHECK(read_row<int>("2026-12", ',', 1).is(csv::bad_separator, {2026}, "-12"));
     CHECK(read_row<int>("1d2", ',', 1).is(csv::bad_separator, {1}, "d2"));
 
+    // too small for the type is zero, as in Fortran; too large is an error
+    CHECK(read_row<float>("1e-50,-1d-46,2", ',', 3).is(csv::ok, {0, 0, 2}, ""));
+    CHECK(read_row("1e-400,1.0-400,2", ',', 3).is(csv::ok, {0, 0, 2}, ""));
+    CHECK(read_row<float>("1e39,2", ',', 2).is(csv::bad_number, {}, "1e39,2"));
+    CHECK(read_row("-1e400,2", ',', 2).is(csv::bad_number, {}, "-1e400,2"));
+
     // malformed input
     CHECK(read_row("1,,3", ',', 3).is(csv::bad_number, {1}, ",3"));
     CHECK(read_row("1\t\t3", '\t', 3).is(csv::bad_number, {1}, "\t3"));

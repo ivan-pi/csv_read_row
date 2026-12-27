@@ -26,7 +26,7 @@
         ! Positive: not an error, call again to continue with the row
         enumerator :: csv_row_too_wide = 1
         ! Negative: errors
-        enumerator :: csv_bad_number = -1     ! or out of range
+        enumerator :: csv_bad_number = -1     ! or too large
         enumerator :: csv_bad_separator = -2  ! unexpected character
         enumerator :: csv_no_stream = -3      ! empty or not associated
         enumerator :: csv_bad_target = -4     ! not a usable 1D array
