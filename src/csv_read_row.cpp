@@ -7,7 +7,7 @@
 
 #include "csv_parse.hpp"
 
-// Point the stream at the text that was not consumed, or nullify it if there is none.
+// Move the stream past the text that was consumed, or nullify it if nothing is left.
 #ifdef CSV_READ_ROW_USE_CFI_SETPOINTER
 
 // Since Fortran 2023, CFI_setpointer can change the length of a deferred-length character pointer.
@@ -34,13 +34,12 @@ static void advance(CFI_cdesc_t *stream, const csv::Scanner &in) {
 
 #else
 
-// Implemented in csv_read_row_setcharpointer.f90: before Fortran 2023, only Fortran could change
-// the length of a deferred-length pointer, and most compilers still follow the old rule.
-extern "C" void csv_read_row_setcharpointer(CFI_cdesc_t *result, const char *src, size_t len);
+// In csv_read_row_advance.f90: in Fortran, this is a plain pointer assignment. Most compilers do not
+// have the Fortran 2023 version of CFI_setpointer yet. n is the number of characters consumed.
+extern "C" void csv_read_row_advance(CFI_cdesc_t *stream, size_t n);
 
 static void advance(CFI_cdesc_t *stream, const csv::Scanner &in) {
-    const std::string_view rest = in.rest();
-    csv_read_row_setcharpointer(stream, rest.empty() ? nullptr : rest.data(), rest.size());
+    csv_read_row_advance(stream, stream->elem_len - in.rest().size());
 }
 
 #endif
