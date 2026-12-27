@@ -22,7 +22,7 @@ program example
     use, intrinsic :: iso_c_binding, only: c_char, c_double, c_int
     implicit none
 
-    include 'csv_read_row.inc'
+    include 'csv_read_row.fi'
 
     character(len=:, kind=c_char), allocatable, target :: text
     character(len=:, kind=c_char), pointer :: stream
@@ -53,8 +53,8 @@ end program
 call csv_read_row(stream, row, nread, ierr [, delim])
 ```
 
-There is no module to `use`. Put `include 'csv_read_row.inc'` after `implicit none`, or paste
-the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
+There is no module to `use`. Put `include 'csv_read_row.fi'` after `implicit none`, or paste
+the contents of [csv_read_row.fi](include/csv_read_row.fi) there instead:
 
 ```fortran
       enum, bind(c)

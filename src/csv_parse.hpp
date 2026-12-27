@@ -11,7 +11,7 @@
 
 namespace csv {
 
-// Keep in step with include/csv_read_row.inc
+// Keep in step with include/csv_read_row.fi
 enum Status : int {
     ok            =  0,
 

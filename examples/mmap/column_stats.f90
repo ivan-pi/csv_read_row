@@ -9,7 +9,7 @@ program column_stats
     use fmmap, only: fmmap_t, FMMAP_OLD, fmmap_errmsg
     implicit none
 
-    include 'csv_read_row.inc'
+    include 'csv_read_row.fi'
 
     integer, parameter :: max_columns = 1000
 

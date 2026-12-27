@@ -5,7 +5,7 @@ program ragged_to_csr
     use, intrinsic :: iso_c_binding
     implicit none
 
-    include 'csv_read_row.inc'
+    include 'csv_read_row.fi'
 
     character(len=1), parameter :: nl = new_line('a')
     character(len=:, kind=c_char), allocatable, target :: ragged_csv
