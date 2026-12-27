@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cmake:
+    name: CMake, ${{ matrix.compiler }} ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {compiler: gcc, version: 13}
+          - {compiler: gcc, version: 14}
+          - {compiler: gcc, version: 15}
+          - {compiler: gcc, version: 16}
+          - {compiler: flang, version: 22}
+          - {compiler: flang, version: 23}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Also sets FC and CXX, which CMake picks up
+      - uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: ${{ matrix.compiler }}
+          version: ${{ matrix.version }}
+
+      # Debug has the assertions on
+      - name: Debug
+        run: |
+          cmake -S . -B debug -DCMAKE_BUILD_TYPE=Debug -DCSV_READ_ROW_BUILD_BENCHMARK=ON
+          cmake --build debug -j 4
+          ctest --test-dir debug --output-on-failure --no-tests=error
+
+      - name: Release
+        run: |
+          cmake -S . -B release -DCMAKE_BUILD_TYPE=Release -DCSV_READ_ROW_BUILD_MMAP_EXAMPLE=ON
+          cmake --build release -j 4
+          ctest --test-dir release --output-on-failure --no-tests=error
+
+  fpm:
+    name: fpm, gcc
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: fortran-lang/setup-fortran@v1
+        id: fortran
+        with:
+          compiler: gcc
+          version: 14
+
+      - uses: fortran-lang/setup-fpm@v12
+
+      - name: Test
+        env:
+          FPM_FC: ${{ steps.fortran.outputs.fc }}
+          FPM_CXX: ${{ steps.fortran.outputs.cxx }}
+        run: |
+          fpm test
+          fpm test --profile release
