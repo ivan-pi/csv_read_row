@@ -110,6 +110,19 @@ static void test_rows() {
     CHECK(read_row("1,2,\n4", ',', 3).is(csv::ok, {1, 2}, "4"));
     CHECK(read_row("1,2,", ',', 2).is(csv::ok, {1, 2}, ""));
 
+    // Fortran exponents and leading plus signs
+    CHECK(read_row("+1.5,1d0,1.5D-3,-2.5d+02", ',', 4).is(csv::ok, {1.5, 1, 1.5e-3, -250}, ""));
+    CHECK(read_row("1.5+3 1.5-300 +4", ' ', 3).is(csv::ok, {1500, 1.5e-300, 4}, ""));
+    CHECK(read_row<float>("+1d2,2", ',', 2).is(csv::ok, {100, 2}, ""));
+    CHECK(read_row<int>("+7,-7", ',', 2).is(csv::ok, {7, -7}, ""));
+    CHECK(read_row("1.5d,2", ',', 2).is(csv::bad_separator, {1.5}, "d,2"));
+    CHECK(read_row("+-1", ',', 1).is(csv::bad_number, {}, "+-1"));
+    CHECK(read_row("+ 1", ',', 1).is(csv::bad_number, {}, "+ 1"));
+    CHECK(read_row("2026-12", ',', 1).is(csv::ok, {2026e-12}, ""));
+    CHECK(read_row("2026-12-27", ',', 1).is(csv::bad_separator, {2026e-12}, "-27"));
+    CHECK(read_row<int>("2026-12", ',', 1).is(csv::bad_separator, {2026}, "-12"));
+    CHECK(read_row<int>("1d2", ',', 1).is(csv::bad_separator, {1}, "d2"));
+
     // malformed input
     CHECK(read_row("1,,3", ',', 3).is(csv::bad_number, {1}, ",3"));
     CHECK(read_row("1\t\t3", '\t', 3).is(csv::bad_number, {1}, "\t3"));

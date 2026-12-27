@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
 #include <ISO_Fortran_binding.h>
 
 #include "fast_float.h"
@@ -78,10 +79,20 @@ public:
         return std::string_view(q, static_cast<std::size_t>(end_ - q)).substr(0, word.size()) == word;
     }
 
-    // Consume a number. On failure nothing is consumed.
+    // Consume a number, which may have a leading plus sign and a Fortran exponent, such as
+    // 1.0d0 or 1.0+300. On failure nothing is consumed.
     template <typename T>
     bool accept_number(T &val) {
-        const auto [ptr, ec] = fast_float::from_chars(p_, end_, val);
+        constexpr auto format =
+            fast_float::chars_format::fortran | fast_float::chars_format::allow_leading_plus;
+        const auto [ptr, ec] = [&] {
+            // from_chars_advanced takes both types, but is up to 20% slower for reals
+            if constexpr (std::is_floating_point_v<T>)
+                return fast_float::from_chars(p_, end_, val, format);
+            else
+                return fast_float::from_chars_advanced(p_, end_, val,
+                                                       fast_float::parse_options(format));
+        }();
         if (ec != std::errc{}) return false;
         assert(p_ < ptr && ptr <= end_);
         p_ = ptr;

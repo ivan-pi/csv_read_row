@@ -8,9 +8,12 @@ Read numeric CSV data into Fortran arrays, one row at a time.
 - Uses a comma, semicolon, tab, space or any other single character as the delimiter.
 - Rows can have different lengths.
 
-It reads **numbers only**. Quoted strings and empty fields (`1,,3`) are errors, and so are a
-leading `+` and exponents written with `d` (`1.0d0`). Skip header and comment
-lines with [`csv_skip`](#skipping-headers-and-comments).
+It reads **numbers only**. Quoted strings and empty fields (`1,,3`) are errors. Skip header and
+comment lines with [`csv_skip`](#skipping-headers-and-comments).
+
+Numbers can have a leading `+`, and reals can have a Fortran exponent: `1.0d0`, or `1.0+300` as
+Fortran writes three-digit exponents. As in Fortran, this means that `2026-12` is read into a real
+as 2026e-12.
 
 ## Example
 
