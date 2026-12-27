@@ -1,3 +1,4 @@
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -14,7 +15,7 @@ static void advance(CFI_cdesc_t *stream, const csv::Scanner &in) {
 }
 
 // Read one delimited row into a Fortran scalar (rank 0) or 1D array (rank 1, contiguous or strided)
-// of float, double, int32, or int64. `delim` is optional (NULL defaults to ',').
+// of float, double, int8, int16, int32, or int64. `delim` is optional (NULL defaults to ',').
 extern "C" void csv_read_row(
         CFI_cdesc_t *stream,
         CFI_cdesc_t *row,
@@ -22,32 +23,42 @@ extern "C" void csv_read_row(
         int *ierr,
         const char *delim)
 {
+    assert(stream && row && nread && ierr);
+    // Otherwise ISO_Fortran_binding.h belongs to another compiler than the caller's
+    assert(stream->version == CFI_VERSION && row->version == CFI_VERSION);
+
     *nread = 0;
 
     if (stream->base_addr == nullptr || stream->elem_len == 0) {
         *ierr = csv::no_stream;
         return;
     }
-    if (row->base_addr == nullptr || row->rank > 1) {
+    // An assumed-size array has extent -1: there is no telling where it ends
+    if (row->base_addr == nullptr || row->rank > 1 || (row->rank == 1 && row->dim[0].extent < 0)) {
         *ierr = csv::bad_target;
         return;
     }
 
     csv::Scanner in(*stream, delim ? *delim : ',');
 
-    // The argument only carries the element type.
+    // The argument only carries the element type. The type code alone does not identify it:
+    // ifx also uses CFI_type_double for real128.
     const auto parse_as = [&](auto tag) {
+        if (row->elem_len != sizeof(tag)) return csv::bad_type;
         return csv::parse_row(in, csv::cdesc_ptr<decltype(tag)>(row), *nread);
     };
 
     switch (row->type) {
         case CFI_type_float:   *ierr = parse_as(float{});        break;
         case CFI_type_double:  *ierr = parse_as(double{});       break;
+        case CFI_type_int8_t:  *ierr = parse_as(std::int8_t{});  break;
+        case CFI_type_int16_t: *ierr = parse_as(std::int16_t{}); break;
         case CFI_type_int32_t: *ierr = parse_as(std::int32_t{}); break;
         case CFI_type_int64_t: *ierr = parse_as(std::int64_t{}); break;
         default:               *ierr = csv::bad_type;            return;
     }
 
+    assert(*nread >= 0);
     advance(stream, in);
 }
 
@@ -57,6 +68,9 @@ extern "C" void csv_skip(
         const int *skiprows,
         const CFI_cdesc_t *comments)
 {
+    assert(stream);
+    assert(stream->version == CFI_VERSION);
+
     if (stream->base_addr == nullptr) return;
 
     csv::Scanner in(*stream);

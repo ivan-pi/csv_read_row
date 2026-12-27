@@ -8,7 +8,7 @@
         enumerator :: csv_bad_number = -1     ! or out of range
         enumerator :: csv_bad_separator = -2  ! unexpected character
         enumerator :: csv_no_stream = -3      ! empty or not associated
-        enumerator :: csv_bad_target = -4     ! rank > 1 or unallocated
+        enumerator :: csv_bad_target = -4     ! not a scalar or 1D array
         enumerator :: csv_bad_type = -5       ! unsupported type of row
       end enum
 

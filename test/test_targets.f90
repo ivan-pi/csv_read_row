@@ -14,8 +14,11 @@ program test_targets
     character(len=:, kind=c_char), pointer :: stream
     real(c_double) :: d(4), x, m(2,2)
     real(c_float) :: f(4)
+    integer(c_int8_t) :: i1(4)
+    integer(c_int16_t) :: i2(4)
     integer(c_int32_t) :: i4(4)
     integer(c_int64_t) :: i8(4)
+    real(c_long_double) :: q(4)
     complex(c_double) :: z(4)
     type(point) :: p(4)
     integer(c_int) :: nread, ierr
@@ -33,6 +36,19 @@ program test_targets
     stream => text; call csv_read_row(stream, i8, nread, ierr)
     call check("int64", nread == 4 .and. all(i8 == [1, 2, 3, 4]))
 
+    stream => text; call csv_read_row(stream, i1, nread, ierr)
+    call check("int8", nread == 4 .and. all(i1 == [1, 2, 3, 4]))
+    stream => text; call csv_read_row(stream, i2, nread, ierr)
+    call check("int16", nread == 4 .and. all(i2 == [1, 2, 3, 4]))
+
+    text = "-128,127,128"
+    stream => text; call csv_read_row(stream, i1, nread, ierr)
+    call check("int8 range", nread == 2 .and. all(i1(1:2) == [-128, 127]), csv_bad_number)
+    text = "-32768,32767,-32769"
+    stream => text; call csv_read_row(stream, i2, nread, ierr)
+    call check("int16 range", nread == 2 .and. all(i2(1:2) == [-32768, 32767]), csv_bad_number)
+
+    text = "1,2,3,4"
     stream => text; call csv_read_row(stream, d(4:1:-1), nread, ierr)
     call check("reversed section", nread == 4 .and. all(d == [4, 3, 2, 1]))
 
@@ -103,8 +119,16 @@ program test_targets
     stream => text; call csv_read_row(stream, z, nread, ierr)
     call check("unsupported type", nread == 0 .and. associated(stream), csv_bad_type)
 
+    if (c_long_double /= c_double) then
+        ! ifx gives real128 the type code of real64, so only the element size tells them apart
+        call csv_read_row(stream, q, nread, ierr)
+        call check("extended or quadruple precision", nread == 0 .and. associated(stream), csv_bad_type)
+    end if
     stream => text; call csv_read_row(stream, m, nread, ierr)
     call check("rank 2", nread == 0, csv_bad_target)
+
+    stream => text; call read_assumed_size(d)
+    call check("assumed size", nread == 0 .and. associated(stream), csv_bad_target)
 
     text = "1,x"
     stream => text; call csv_read_row(stream, d, nread, ierr)
@@ -116,6 +140,11 @@ program test_targets
     print '(a)', "All tests passed"
 
 contains
+
+    subroutine read_assumed_size(a)
+        real(c_double), intent(inout) :: a(*)
+        call csv_read_row(stream, a, nread, ierr)
+    end subroutine
 
     subroutine check(name, passed, expected_ierr)
         character(len=*), intent(in) :: name

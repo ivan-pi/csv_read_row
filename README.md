@@ -3,7 +3,7 @@
 Read numeric CSV data into Fortran arrays, one row at a time.
 
 - Works on text in memory, and stores into an array you provide. It allocates nothing.
-- Reads `real(c_float)`, `real(c_double)`, `integer(c_int32_t)` and `integer(c_int64_t)`.
+- Reads 32- and 64-bit reals, and 8-, 16-, 32- and 64-bit integers.
 - The target can be a scalar, an array or an array section such as `a(i, :)`.
 - Uses a comma, semicolon, tab, space or any other single character as the delimiter.
 - Rows can have different lengths.
@@ -62,7 +62,7 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
         enumerator :: csv_bad_number = -1     ! or out of range
         enumerator :: csv_bad_separator = -2  ! unexpected character
         enumerator :: csv_no_stream = -3      ! empty or not associated
-        enumerator :: csv_bad_target = -4     ! rank > 1 or unallocated
+        enumerator :: csv_bad_target = -4     ! not a scalar or 1D array
         enumerator :: csv_bad_type = -5       ! unsupported type of row
       end enum
 
@@ -90,7 +90,7 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
 | Argument | Meaning |
 |---|---|
 | `stream` | Pointer to the text. It moves past the row that was read, and is nullified at the end. |
-| `row` | Where the values go |
+| `row` | Where the values go: a `real` of kind `c_float` or `c_double`, or an `integer` of kind `c_int8_t`, `c_int16_t`, `c_int32_t` or `c_int64_t` |
 | `nread` | Number of values stored |
 | `ierr` | Status, one of the codes below |
 | `delim` | Delimiter, `','` by default. With `' '`, a run of blanks is one delimiter. |
@@ -104,8 +104,10 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
 | `csv_bad_number` | -1 | A field is not a number, or is out of range |
 | `csv_bad_separator` | -2 | Unexpected character after a number |
 | `csv_no_stream` | -3 | `stream` is empty or not associated |
-| `csv_bad_target` | -4 | `row` has rank > 1 or is not allocated |
+| `csv_bad_target` | -4 | `row` has rank > 1, is not allocated, or is an assumed-size array (`a(*)`): pass a section such as `a(1:n)` |
 | `csv_bad_type` | -5 | The type of `row` is not supported |
+
+With ifx, `logical` arrays are not rejected, because ifx describes them as integers.
 
 ## Skipping headers and comments
 
@@ -165,6 +167,14 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build
 ```
 
 Then link to the `csv_read_row` target, which also adds the include directory. With gfortran, `fpm build` also works.
+
+The C++ code has assertions that catch mistakes such as compiling it with the
+`ISO_Fortran_binding.h` of another compiler. They cost about 10% in speed. CMake turns them off in
+release builds. fpm does not, unless you add the flag yourself:
+
+```bash
+fpm build --profile release --cxx-flag "-DNDEBUG"
+```
 
 ## Licence
 

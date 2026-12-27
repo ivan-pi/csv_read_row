@@ -29,7 +29,11 @@ enum Status : int {
 class Scanner {
 public:
     explicit Scanner(std::string_view text, char delim = ',')
-        : p_(text.data()), end_(text.data() + text.size()), delim_(delim) {}
+        : p_(text.data()), end_(text.data() + text.size()), delim_(delim)
+    {
+        assert(text.data() != nullptr || text.empty());
+        assert(delim != '\n' && delim != '\r');
+    }
 
     // Scan a Fortran character scalar
     explicit Scanner(const CFI_cdesc_t &text, char delim = ',')
@@ -79,6 +83,7 @@ public:
     bool accept_number(T &val) {
         const auto [ptr, ec] = fast_float::from_chars(p_, end_, val);
         if (ec != std::errc{}) return false;
+        assert(p_ < ptr && ptr <= end_);
         p_ = ptr;
         return true;
     }
@@ -114,17 +119,24 @@ public:
           extent_(ptr->rank == 0 ? 1 : ptr->dim[0].extent),
           stride_(ptr->rank == 0 ? 0 : ptr->dim[0].sm)
     {
+        assert(base_addr_ != nullptr);
         assert(ptr->rank <= 1);
         assert(ptr->elem_len == sizeof(T));
+        assert(extent_ >= 0);
     }
 
     // Contiguous C++ array, so that parse_row can be used without a descriptor
     cdesc_ptr(T *data, CFI_index_t n)
-        : base_addr_(reinterpret_cast<char *>(data)), extent_(n), stride_(sizeof(T)) {}
+        : base_addr_(reinterpret_cast<char *>(data)), extent_(n), stride_(sizeof(T))
+    {
+        assert(data != nullptr || n == 0);
+        assert(n >= 0);
+    }
 
     CFI_index_t extent() const { return extent_; }
 
     T &operator[](CFI_index_t idx) const {
+        assert(0 <= idx && idx < extent_);
         return *reinterpret_cast<T *>(base_addr_ + idx * stride_);
     }
 
