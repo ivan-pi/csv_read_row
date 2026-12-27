@@ -100,6 +100,22 @@ the contents of [csv_read_row.inc](include/csv_read_row.inc) there instead:
 [test_csr_grow.f90](test/test_csr_grow.f90) uses `csv_row_too_wide` to read rows of unknown length
 into a growing array.
 
+## Reading a memory-mapped file
+
+`stream` can point at any text in memory, so a file can also be memory-mapped and read in place,
+even if it is larger than the memory of the machine.
+[column_stats.f90](examples/mmap/column_stats.f90) does this with
+[fmmap](https://github.com/PierUgit/fmmap) to print the minimum, mean and maximum of each column:
+
+```bash
+fpm run --example column_stats -- examples/mmap/data.csv
+```
+
+With CMake, configure with `-DCSV_READ_ROW_BUILD_EXAMPLES=ON`. Only the example needs fmmap.
+Packages that depend on `csv_read_row` do not get it. If you use fmmap with ifx in your own code,
+compile with `-standard-semantics`: fmmap passes logicals to C, and ifx's default value for
+`.true.` can make the mapping fail.
+
 ## Building
 
 You need a C++17 compiler and a Fortran compiler that supports Fortran 2018 C descriptors.

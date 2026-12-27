@@ -3,6 +3,7 @@ project(csv_read_row VERSION 0.1.0 LANGUAGES CXX Fortran)
 
 option(CSV_READ_ROW_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 option(CSV_READ_ROW_BUILD_BENCHMARK "Build the benchmark" OFF)
+option(CSV_READ_ROW_BUILD_EXAMPLES "Build the examples (downloads fmmap)" OFF)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
@@ -53,4 +54,8 @@ if(CSV_READ_ROW_BUILD_BENCHMARK)
     target_link_libraries(${name} PRIVATE csv_read_row)
     set_target_properties(${name} PROPERTIES LINKER_LANGUAGE Fortran)
   endforeach()
+endif()
+
+if(CSV_READ_ROW_BUILD_EXAMPLES)
+  add_subdirectory(examples/mmap)
 endif()

@@ -6,3 +6,10 @@ copyright = "Copyright (c) 2026, Ivan Pribec"
 
 [build]
 link = ["stdc++"]
+
+[[example]]
+name = "column_stats"
+source-dir = "examples/mmap"
+main = "column_stats.f90"
+[example.dependencies]
+fmmap = { git = "https://github.com/PierUgit/fmmap", tag = "v1.3.0" }
