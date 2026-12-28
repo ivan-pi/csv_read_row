@@ -24,16 +24,20 @@ if(NOT CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
     DESTINATION "${PROJECT_BINARY_DIR}/binding")
 endif()
 
-add_library(csv_read_row src/csv_read_row.cpp)
+add_library(csv_read_row
+  src/csv_read_row.cpp
+  src/csv_read_row_mod.f90)
 if(CSV_READ_ROW_USE_CFI_SETPOINTER)
   target_compile_definitions(csv_read_row PRIVATE CSV_READ_ROW_USE_CFI_SETPOINTER)
 else()
   target_sources(csv_read_row PRIVATE src/csv_read_row_advance.f90)
 endif()
 add_library(csv_read_row::csv_read_row ALIAS csv_read_row)
+set_target_properties(csv_read_row PROPERTIES
+  Fortran_MODULE_DIRECTORY "${PROJECT_BINARY_DIR}/modules")
 target_compile_features(csv_read_row PUBLIC cxx_std_17)
 target_include_directories(csv_read_row
-  PUBLIC include
+  PUBLIC include "${PROJECT_BINARY_DIR}/modules"
   PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${PROJECT_BINARY_DIR}/binding>)
 
 if(CSV_READ_ROW_BUILD_TESTS)
@@ -42,6 +46,11 @@ if(CSV_READ_ROW_BUILD_TESTS)
   target_link_libraries(test_targets PRIVATE csv_read_row)
   set_target_properties(test_targets PROPERTIES LINKER_LANGUAGE Fortran)
   add_test(NAME test_targets COMMAND test_targets)
+
+  add_executable(test_include test/test_include.f90)
+  target_link_libraries(test_include PRIVATE csv_read_row)
+  set_target_properties(test_include PROPERTIES LINKER_LANGUAGE Fortran)
+  add_test(NAME test_include COMMAND test_include)
 
   add_executable(test_scanner test/test_scanner.cpp)
   target_compile_features(test_scanner PRIVATE cxx_std_17)

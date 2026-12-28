@@ -7,9 +7,8 @@
 program bench_read
     use, intrinsic :: iso_c_binding
     use, intrinsic :: iso_fortran_env, only: int64
+    use csv_read_row_mod
     implicit none
-
-    include 'csv_read_row.fi'
 
     character(len=*), parameter :: usage = "usage: bench_read [--int] file ncols nrows"
     integer, parameter :: nrep = 5

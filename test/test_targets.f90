@@ -1,9 +1,8 @@
 ! The Fortran interface: kinds of target, delimiters, reading several rows, status codes
 program test_targets
     use, intrinsic :: iso_c_binding
+    use csv_read_row_mod
     implicit none
-
-    include 'csv_read_row.fi'
 
     ! The interface up to v0.2.0 was assumed-rank, and callers can still have a copy of it
     interface

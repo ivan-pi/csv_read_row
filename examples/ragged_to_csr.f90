@@ -6,9 +6,8 @@
 !    room for that many values before each call, a row always fits and takes one call.
 program ragged_to_csr
     use, intrinsic :: iso_c_binding
+    use csv_read_row_mod
     implicit none
-
-    include 'csv_read_row.fi'
 
     character(len=1), parameter :: nl = new_line('a')
     integer, parameter :: max_neighbours = 3

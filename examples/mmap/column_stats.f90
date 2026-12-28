@@ -11,9 +11,8 @@
 program column_stats
     use, intrinsic :: iso_c_binding, only: c_char, c_double, c_f_pointer, c_int, c_size_t
     use fmmap, only: fmmap_t, FMMAP_OLD, fmmap_errmsg
+    use csv_read_row_mod, only: csv_read_row, csv_row_too_wide
     implicit none
-
-    include 'csv_read_row.fi'
 
     integer, parameter :: max_columns = 1000
 
