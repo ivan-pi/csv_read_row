@@ -22,9 +22,8 @@ as 2026e-12. A real that is too small for its type becomes zero.
 ```fortran
 program example
     use, intrinsic :: iso_c_binding, only: c_char, c_double, c_int, c_int64_t
+    use csv_read_row_mod, only: csv_read_row, csv_ok
     implicit none
-
-    include 'csv_read_row.fi'
 
     character(len=:, kind=c_char), allocatable, target :: text
     real(c_double) :: row(3)
@@ -55,11 +54,18 @@ end program
 ## Interface
 
 ```fortran
+use csv_read_row_mod
 call csv_read_row(stream, row, nread, ierr [, delim])
 ```
 
-There is no module to `use`. Put `include 'csv_read_row.fi'` after `implicit none`, or paste
-the contents of [csv_read_row.fi](include/csv_read_row.fi) there instead:
+The module [csv_read_row_mod](src/csv_read_row_mod.f90) exports `csv_read_row`, `csv_skip` and the
+status codes below (`csv_ok`, `csv_row_too_wide`, `csv_bad_number`, `csv_bad_separator`,
+`csv_no_stream`, `csv_bad_target`, `csv_bad_type`).
+
+If you prefer not to depend on a compiled `.mod` file (or are writing fixed-form Fortran), put
+`include 'csv_read_row.fi'` after `implicit none`, or paste the contents of
+[csv_read_row.fi](include/csv_read_row.fi) there instead. The module includes `csv_read_row.fi`
+directly, so both always expose the same interface:
 
 ```fortran
       interface
@@ -176,7 +182,7 @@ gfortran 11 and older cannot compile it; it is tested with gfortran 13 and newer
 cmake -S . -B build && cmake --build build && ctest --test-dir build
 ```
 
-Then link to the `csv_read_row` target, which also adds the include directory. With gfortran, `fpm build` also works.
+Then link to the `csv_read_row` target, which also adds the module and include directories. With gfortran, `fpm build` also works.
 
 The C++ code has assertions for two mistakes: compiling it with the `ISO_Fortran_binding.h` of
 another compiler, and using a line break as the delimiter. They have no measurable cost. CMake
